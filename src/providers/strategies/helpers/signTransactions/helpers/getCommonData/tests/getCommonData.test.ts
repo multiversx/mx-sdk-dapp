@@ -4,11 +4,12 @@ import {
   testNetwork,
   testReceiver
 } from '__mocks__/accountConfig';
-import { Transaction } from 'lib/sdkCore';
+import { Address, Transaction } from 'lib/sdkCore';
 import {
   MultiSignTransactionType,
   TransactionDataTokenType
 } from 'types/transactions.types';
+import { getMultiEsdtTransferData } from '../../getMultiEsdtTransferData/getMultiEsdtTransferData';
 import { getCommonData, GetCommonDataPropsType } from '../getCommonData';
 import { mockGetCommonDataInput } from './mockGetCommonDataInput';
 
@@ -148,6 +149,39 @@ describe('getCommonData tests', () => {
     };
     const commonData = await getCommonData(customMockData);
     expect(commonData.commonData.address).toBe(testReceiver);
+  });
+
+  it('should show the destination encoded in an ESDTNFTTransfer as receiver', async () => {
+    const destinationAddress =
+      'erd1x39tc3q3nn72ecjnmcz7x0qp09kp97t080x99dgyhx7zh95j0n4szskhlv';
+
+    const nftTransfer = new Transaction({
+      nonce: 599n,
+      value: 0n,
+      sender: Address.newFromBech32(account.address),
+      receiver: Address.newFromBech32(account.address),
+      gasLimit: 1_000_000n,
+      chainID: 'D',
+      data: new TextEncoder().encode(
+        [
+          'ESDTNFTTransfer',
+          Buffer.from('COLLECTION-a1b2c3').toString('hex'),
+          '0f',
+          '02',
+          Address.newFromBech32(destinationAddress).toHex()
+        ].join('@')
+      )
+    });
+
+    const nftTransferData = getMultiEsdtTransferData([nftTransfer]);
+
+    const { commonData } = await getCommonData({
+      ...mockData,
+      ...nftTransferData,
+      address: account.address
+    });
+
+    expect(commonData.receiver).toBe(destinationAddress);
   });
 });
 
@@ -340,8 +374,9 @@ describe('when the gas limit is updated', () => {
           }
         ],
         providerName: '',
+        // destination encoded in the MultiESDTNFTTransfer data field
         receiver:
-          'erd1dm9uxpf5awkn7uhju7zjn9lde0dhahy0qaxqqlu26xcuuw27qqrsqfmej3',
+          'erd1qqqqqqqqqqqqqpgqzw0d0tj25qme9e4ukverjjjqle6xamay0n4s5r0v9g',
         scCall: 'addLiquidity',
         tokenType: 'FungibleESDT',
         transactionsCount: 4,

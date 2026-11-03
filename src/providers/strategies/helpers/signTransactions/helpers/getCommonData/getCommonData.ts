@@ -184,7 +184,7 @@ export async function getCommonData({
   });
 
   const commonData: ISignTransactionsPanelCommonData = {
-    receiver: plainTransaction.receiver.toString(),
+    receiver: txInfo?.receiver ?? plainTransaction.receiver.toString(),
     data,
     decodedData,
     gasPrice: formattedGasPrice,

@@ -8,6 +8,7 @@ import {
 } from 'types/transactions.types';
 import { decodeBase64 } from 'utils/decoders/base64Utils';
 import { checkIsValidSender } from './checkIsValidSender';
+import { getTransactionReceiver } from './getTransactionReceiver';
 import { getTxInfoByDataField } from './getTxInfoByDataField';
 import { isTokenTransfer } from '../../isTokenTransfer';
 
@@ -55,7 +56,7 @@ export function getExtractTransactionsInfo({
     });
 
     const { tokenId } = transactionTokenInfo;
-    const receiver = transaction.receiver.toBech32();
+    const receiver = getTransactionReceiver(transaction);
 
     if (sender && sender !== address) {
       const isValidSender = checkIsValidSender(senderAccount, address);
@@ -70,14 +71,19 @@ export function getExtractTransactionsInfo({
     const verified = receiver in verifiedAddresses;
 
     if (receiver && notSender && !verified) {
-      const data = await getScamAddressData({
-        addressToVerify: receiver,
-        baseURL: apiAddress
-      });
-      verifiedAddresses = {
-        ...verifiedAddresses,
-        ...(data?.scamInfo ? { [receiver]: data.scamInfo } : {})
-      };
+      try {
+        const data = await getScamAddressData({
+          addressToVerify: receiver,
+          baseURL: apiAddress
+        });
+        verifiedAddresses = {
+          ...verifiedAddresses,
+          ...(data?.scamInfo ? { [receiver]: data.scamInfo } : {})
+        };
+      } catch (error) {
+        // A failed lookup must not block signing
+        console.error('Unable to verify receiver address', error);
+      }
     }
 
     const isTokenTransaction = Boolean(
@@ -86,6 +92,7 @@ export function getExtractTransactionsInfo({
 
     return {
       transaction,
+      receiver,
       receiverScamInfo: verifiedAddresses[receiver]?.info || null,
       transactionTokenInfo,
       isTokenTransaction,
