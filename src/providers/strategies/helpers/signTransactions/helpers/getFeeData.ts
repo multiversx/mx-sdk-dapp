@@ -18,7 +18,7 @@ export const getFeeData = ({
     gasPriceModifier: String(GAS_PRICE_MODIFIER),
     gasLimit: transaction.gasLimit.valueOf().toString(),
     gasPrice: transaction.gasPrice.valueOf().toString(),
-    data: transaction.data.toString(),
+    data: Buffer.from(transaction.data).toString(),
     chainId: transaction.chainID.valueOf().toString()
   });
 

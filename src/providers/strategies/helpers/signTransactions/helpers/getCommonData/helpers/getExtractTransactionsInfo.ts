@@ -48,7 +48,7 @@ export function getExtractTransactionsInfo({
           });
 
     const { transaction, multiTxData, transactionIndex } = currentTx;
-    const dataField = decodeBase64(transaction.data.toString() ?? '');
+    const dataField = decodeBase64(Buffer.from(transaction.data).toString());
     const transactionTokenInfo = getTxInfoByDataField({
       data: dataField,
       multiTransactionData: multiTxData,
