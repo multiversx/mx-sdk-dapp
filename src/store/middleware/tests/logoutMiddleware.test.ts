@@ -138,6 +138,7 @@ describe('logoutMiddleware', () => {
   it('does not log out a webview provider when its session expires', async () => {
     const provider = {
       getType: () => ProviderTypeEnum.webview,
+      isInitialized: () => true,
       logout: jest.fn().mockResolvedValue(true)
     };
     (getAccountProvider as jest.Mock).mockReturnValue(provider);
@@ -146,5 +147,46 @@ describe('logoutMiddleware', () => {
     await flush();
 
     expect(provider.logout).not.toHaveBeenCalled();
+  });
+
+  it('logs out a webview provider that never completed its handshake', async () => {
+    const provider = {
+      getType: () => ProviderTypeEnum.webview,
+      isInitialized: () => false,
+      logout: jest.fn().mockResolvedValue(true)
+    };
+    (getAccountProvider as jest.Mock).mockReturnValue(provider);
+
+    logoutMiddleware(expireSession());
+    await flush();
+
+    expect(provider.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the stored session when the account does not match its public key', () => {
+    initStore(() => localStorage);
+    loginAction({
+      address: testAddress,
+      providerType: ProviderTypeEnum.extension
+    } as any);
+
+    setAccount({
+      ...account,
+      address: testAddress,
+      claimableRewards: '0',
+      isGuarded: false
+    } as AccountType);
+
+    getStore().setState((state) => {
+      state.account.publicKey = 'aa'.repeat(32);
+      state.loginInfo.loginExpiresAt = null;
+    });
+
+    expect(getState().account.address).toBe('');
+    expect(getState().loginInfo.providerType).toBeFalsy();
+    expect(getState().loginInfo.loginExpiresAt).toBeNull();
+    expect(localStorage.getItem('sdk-dapp-store') ?? '').not.toContain(
+      testAddress
+    );
   });
 });

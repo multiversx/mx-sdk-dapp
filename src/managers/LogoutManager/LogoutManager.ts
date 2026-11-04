@@ -115,7 +115,9 @@ export class LogoutManager {
   private addPlannedLogout = () => {
     const provider = getAccountProvider();
     const address = addressSelector(this.store.getState());
-    const isWebviewLogin = provider.getType() === ProviderTypeEnum.webview;
+    const isWebviewLogin =
+      provider.getType() === ProviderTypeEnum.webview &&
+      provider.isInitialized();
 
     // prevent unexpected logout if webview login
     if (!address || isWebviewLogin) {

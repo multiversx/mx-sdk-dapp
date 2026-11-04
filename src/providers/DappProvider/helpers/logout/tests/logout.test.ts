@@ -27,6 +27,12 @@ jest.mock('providers/helpers/emptyProvider', () => ({
   emptyProvider: { logout: jest.fn() }
 }));
 
+const mockSetAccountProvider = jest.fn();
+
+jest.mock('providers/helpers/accountProvider', () => ({
+  setAccountProvider: (provider: unknown) => mockSetAccountProvider(provider)
+}));
+
 jest.mock('managers/LogoutManager/LogoutManager', () => ({
   LogoutManager: { getInstance: () => ({ stop: jest.fn() }) }
 }));
@@ -68,6 +74,16 @@ describe('logout', () => {
 
       expect(result).toBe(false);
       expect(mockLogoutAction).toHaveBeenCalled();
+    });
+
+    it('drops the active provider even when its logout fails', async () => {
+      await logout({
+        provider: makeProvider(async () => {
+          throw new Error('cable unplugged');
+        })
+      });
+
+      expect(mockSetAccountProvider).toHaveBeenCalledWith(null);
     });
   });
 

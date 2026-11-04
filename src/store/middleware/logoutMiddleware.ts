@@ -59,7 +59,10 @@ const logoutExpiredProvider = (address: string) => {
       const provider = getAccountProvider();
 
       // the host app owns a webview session
-      if (provider?.getType?.() === ProviderTypeEnum.webview) {
+      if (
+        provider?.getType?.() === ProviderTypeEnum.webview &&
+        provider.isInitialized?.()
+      ) {
         return;
       }
 
@@ -89,7 +92,14 @@ export const logoutMiddleware = (state: StoreType) => {
   const { address, publicKey } = accountInfoSelector(state);
 
   if (address && publicKey !== new Address(address).toHex()) {
-    resetStore(state);
+    getStore().setState(resetStore, false, {
+      type: 'logoutMiddleware/accountMismatch',
+      // @ts-ignore
+      payload: {
+        value: null
+      }
+    });
+    return;
   }
 
   if (!isLoggedIn || isExpiryCheckDeferred) {

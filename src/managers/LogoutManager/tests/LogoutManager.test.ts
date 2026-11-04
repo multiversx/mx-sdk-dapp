@@ -330,6 +330,29 @@ describe('LogoutManager tests', () => {
     });
   });
 
+  describe('Webview sessions', () => {
+    it('does not schedule a logout for a webview session', async () => {
+      mockProvider.getType.mockReturnValue(ProviderTypeEnum.webview);
+      (mockProvider as any).isInitialized = () => true;
+
+      const manager = LogoutManager.getInstance();
+      await manager.init();
+
+      expect((manager as any).plannedLogoutTimeoutRef).toBeNull();
+    });
+
+    it('schedules a logout for a webview provider that never completed its handshake', async () => {
+      mockProvider.getType.mockReturnValue(ProviderTypeEnum.webview);
+      (mockProvider as any).isInitialized = () => false;
+
+      const manager = LogoutManager.getInstance();
+      await manager.init();
+      jest.advanceTimersByTime(mockSecondsUntilExpires * 1000);
+
+      expect(mockProvider.logout).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Expiration warning', () => {
     const DAY_SECONDS = 24 * 60 * 60;
 

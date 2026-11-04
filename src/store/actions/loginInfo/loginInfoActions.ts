@@ -59,6 +59,21 @@ export const setLoginToken = (loginToken: string) =>
     }
   );
 
+export const clearTokenLogin = () =>
+  getStore().setState(
+    ({ loginInfo: state }) => {
+      state.tokenLogin = null;
+    },
+    false,
+    {
+      type: 'clearTokenLogin',
+      // @ts-ignore
+      payload: {
+        value: null
+      }
+    }
+  );
+
 export const setTokenLoginSignature = (signature: string) =>
   getStore().setState(
     ({ loginInfo: state }) => {

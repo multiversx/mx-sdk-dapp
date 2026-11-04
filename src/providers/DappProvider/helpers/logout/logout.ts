@@ -7,6 +7,7 @@ import { warnInsecureDefault } from 'methods/initApp/helpers/flagsConfig';
 import { getFlagsConfig } from 'methods/initApp/helpers/getFlagsConfig';
 import { websocketManager } from 'methods/initApp/websocket/registerWebsocket';
 import { broadcastLogoutAcrossTabs } from 'providers/DappProvider/helpers/logout/broadcastLogoutAcrossTabs';
+import { setAccountProvider } from 'providers/helpers/accountProvider';
 import { emptyProvider } from 'providers/helpers/emptyProvider';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { logoutAction } from 'store/actions/sharedActions/sharedActions';
@@ -32,6 +33,7 @@ interface IProviderLogout {
 
 export const clearLocalSession = () => {
   logoutAction();
+  setAccountProvider(null);
   LogoutManager.getInstance().stop();
   clearNonceReservations();
   tokenDataStorage.clear();

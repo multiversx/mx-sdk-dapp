@@ -1,5 +1,5 @@
 import { signerAddressSelector } from 'store/selectors/accountSelectors';
-import { getState, initStore } from 'store/store';
+import { getState, getStore, initStore } from 'store/store';
 import { loginAction, logoutAction } from '../sharedActions';
 
 const address =
@@ -28,6 +28,32 @@ describe('loginAction', () => {
 
     expect(getState().account.address).toBe(multisigAddress);
     expect(signerAddressSelector(getState())).toBe(address);
+  });
+
+  const addSessionData = () =>
+    getStore().setState((state) => {
+      state.transactions = { session: { status: 'sent' } } as any;
+      state.toasts.customToasts = [{ toastId: 'toast' }] as any;
+    });
+
+  it('drops the transactions and toasts of another account', () => {
+    loginAction({ address, providerType: 'extension' });
+    addSessionData();
+
+    loginAction({ address: multisigAddress, providerType: 'extension' });
+
+    expect(getState().transactions).toEqual({});
+    expect(getState().toasts.customToasts).toEqual([]);
+  });
+
+  it('keeps the transactions and toasts when the same account logs in again', () => {
+    loginAction({ address, providerType: 'extension' });
+    addSessionData();
+
+    loginAction({ address, providerType: 'extension' });
+
+    expect(Object.keys(getState().transactions)).toEqual(['session']);
+    expect(getState().toasts.customToasts).toHaveLength(1);
   });
 
   it('clears the signer on logout', () => {

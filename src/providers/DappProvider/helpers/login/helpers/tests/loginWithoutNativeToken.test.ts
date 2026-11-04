@@ -1,5 +1,7 @@
 import { account } from '__mocks__';
 import { getNetworkConfig } from 'methods/network/getNetworkConfig';
+import { setTokenLogin } from 'store/actions/loginInfo/loginInfoActions';
+import { getState } from 'store/store';
 import { accountLogin } from '../accountLogin';
 import { loginWithoutNativeToken } from '../loginWithoutNativeToken';
 
@@ -40,6 +42,20 @@ describe('loginWithoutNativeToken tests', () => {
     expect(provider.getAddress).toHaveBeenCalledTimes(1);
 
     expect(result).toEqual({ address });
+  });
+
+  test('drops a token left from an earlier login', async () => {
+    setTokenLogin({
+      loginToken: 'previous-token',
+      signature: 'previous-signature',
+      nativeAuthToken: 'previous-native-auth-token'
+    });
+    provider.login.mockResolvedValue({ address, signature: '' });
+    (accountLogin as jest.Mock).mockResolvedValue(undefined);
+
+    await loginWithoutNativeToken(provider);
+
+    expect(getState().loginInfo.tokenLogin).toBeNull();
   });
 
   test('uses the address returned by login when the provider cannot report it', async () => {
