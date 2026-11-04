@@ -1,8 +1,10 @@
 import { resetInsecureDefaultWarnings } from 'methods/initApp/helpers/flagsConfig';
 import { setFlagsConfig } from 'store/actions/config/configActions';
 import { setTokenLogin } from 'store/actions/loginInfo/loginInfoActions';
+import { setNetworkConfig } from 'store/actions/network/networkActions';
 import { loginAction } from 'store/actions/sharedActions/sharedActions';
 import { addressSelector } from 'store/selectors/accountSelectors';
+import { emptyNetwork } from 'store/slices/network/emptyNetwork';
 import { getState, initStore } from 'store/store';
 import { validateRehydratedSession } from '../validateRehydratedSession';
 
@@ -51,6 +53,26 @@ describe('validateRehydratedSession', () => {
     loginAction({ address: ADDRESS, providerType: 'extension' } as any);
 
     expect(validateRehydratedSession({ nativeAuthConfig: null })).toBe(false);
+    expect(addressSelector(getState())).toEqual(ADDRESS);
+  });
+
+  it('clears a session made on another chain', () => {
+    loginAction({ address: ADDRESS, providerType: 'extension' } as any);
+    setNetworkConfig({ ...emptyNetwork, chainId: '1' });
+
+    expect(
+      validateRehydratedSession({ nativeAuthConfig: null, storedChainId: 'D' })
+    ).toBe(true);
+    expect(addressSelector(getState())).toBeFalsy();
+  });
+
+  it('keeps a session made on the configured chain', () => {
+    loginAction({ address: ADDRESS, providerType: 'extension' } as any);
+    setNetworkConfig({ ...emptyNetwork, chainId: 'D' });
+
+    expect(
+      validateRehydratedSession({ nativeAuthConfig: null, storedChainId: 'D' })
+    ).toBe(false);
     expect(addressSelector(getState())).toEqual(ADDRESS);
   });
 

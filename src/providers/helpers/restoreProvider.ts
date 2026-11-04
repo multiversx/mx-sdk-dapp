@@ -1,13 +1,56 @@
 import { isMobileWebview } from 'lib/sdkWebviewProvider';
+import type { DappProvider } from 'providers/DappProvider/DappProvider';
 import {
   ProviderBaseType,
   ProviderTypeEnum
 } from 'providers/types/providerFactory.types';
+import {
+  addressSelector,
+  signerAddressSelector
+} from 'store/selectors/accountSelectors';
 import { providerTypeSelector } from 'store/selectors/loginInfoSelectors';
 import { getState } from 'store/store';
 import { getIsInIframe } from 'utils/window/getIsInIframe';
 import { setAccountProvider } from './accountProvider';
 import { ProviderFactory } from '../ProviderFactory';
+
+const getProviderAddress = async (provider: DappProvider) => {
+  // reading the Ledger address talks to the device
+  if (provider.getType() === ProviderTypeEnum.ledger) {
+    return undefined;
+  }
+
+  try {
+    return (await provider.getProvider().getAddress())?.toLowerCase();
+  } catch {
+    return undefined;
+  }
+};
+
+const ensureSameAccount = async (provider: DappProvider) => {
+  const state = getState();
+  const address = addressSelector(state);
+
+  if (!address) {
+    return;
+  }
+
+  const providerAddress = await getProviderAddress(provider);
+
+  if (!providerAddress) {
+    return;
+  }
+
+  const sessionAddresses = [address, signerAddressSelector(state)]
+    .filter(Boolean)
+    .map((sessionAddress) => sessionAddress.toLowerCase());
+
+  if (!sessionAddresses.includes(providerAddress)) {
+    throw new Error(
+      'The restored provider is connected to another account than the stored session'
+    );
+  }
+};
 
 export async function restoreProvider() {
   const isMobileView = isMobileWebview();
@@ -32,12 +75,29 @@ export async function restoreProvider() {
     return;
   }
 
-  const provider = await ProviderFactory.create({
+  let provider = await ProviderFactory.create({
     type
   });
 
   if (!provider) {
     throw new Error('Provider not found');
+  }
+
+  // in an iframe whose parent did not complete the handshake, keep the provider the session was made with
+  const shouldKeepStoredProvider =
+    type === ProviderTypeEnum.webview &&
+    !isMobileView &&
+    !provider.isInitialized() &&
+    Boolean(providerType) &&
+    providerType !== ProviderTypeEnum.webview;
+
+  if (shouldKeepStoredProvider && providerType) {
+    type = providerType;
+    provider = await ProviderFactory.create({ type });
+
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
   }
 
   /*
@@ -55,6 +115,8 @@ export async function restoreProvider() {
     } catch (error) {
       console.warn('Failed to login with provider', provider.getType(), error);
     }
+  } else {
+    await ensureSameAccount(provider);
   }
 
   setAccountProvider(provider);

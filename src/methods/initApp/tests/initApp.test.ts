@@ -6,7 +6,10 @@ import { getAccount } from 'methods/account/getAccount';
 import { getIsLoggedIn } from 'methods/account/getIsLoggedIn';
 import { setGasStationMetadata } from 'methods/initApp/gasStationMetadata/setGasStationMetadata';
 import { validateRehydratedSession } from 'methods/initApp/helpers/validateRehydratedSession';
-import { waitForStoreRehydration } from 'methods/initApp/helpers/waitForStoreRehydration';
+import {
+  waitForLateStoreRehydration,
+  waitForStoreRehydration
+} from 'methods/initApp/helpers/waitForStoreRehydration';
 import { initApp, resetInitAppState } from 'methods/initApp/initApp';
 import { registerWebsocketListener } from 'methods/initApp/websocket/registerWebsocket';
 import { trackTransactions } from 'methods/trackTransactions/trackTransactions';
@@ -14,7 +17,10 @@ import { clearLocalSession } from 'providers/DappProvider/helpers/logout/logout'
 import { restoreProvider } from 'providers/helpers/restoreProvider';
 import { ProviderFactory } from 'providers/ProviderFactory';
 import { getDefaultNativeAuthConfig } from 'services/nativeAuth/methods/getDefaultNativeAuthConfig';
-import { setNativeAuthConfig } from 'store/actions/config/configActions';
+import {
+  setFlagsConfig,
+  setNativeAuthConfig
+} from 'store/actions/config/configActions';
 import { initializeNetwork } from 'store/actions/network/initializeNetwork';
 import {
   deferSessionExpiryCheck,
@@ -71,7 +77,12 @@ jest.mock('methods/initApp/helpers/validateRehydratedSession', () => ({
 }));
 
 jest.mock('methods/initApp/helpers/waitForStoreRehydration', () => ({
-  waitForStoreRehydration: jest.fn().mockResolvedValue(undefined)
+  waitForStoreRehydration: jest.fn().mockResolvedValue(undefined),
+  waitForLateStoreRehydration: jest.fn().mockResolvedValue(undefined)
+}));
+
+jest.mock('store/actions/network/networkActions', () => ({
+  setNetworkConfig: jest.fn()
 }));
 
 jest.mock('store/actions/network/initializeNetwork', () => ({
@@ -270,6 +281,41 @@ describe('initApp tests', () => {
       await initApp(config);
 
       expect(validateRehydratedSession).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Stored state that arrives after the rehydration wait', () => {
+    const lateConfig = {
+      storage: { getStorageCallback: () => localStorage },
+      dAppConfig: {
+        environment: EnvironmentsEnum.devnet,
+        flags: { persistTokenLogin: false }
+      }
+    };
+
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it("applies this run's config again and restores the session", async () => {
+      (waitForStoreRehydration as jest.Mock).mockResolvedValueOnce(false);
+
+      await initApp(lateConfig);
+      await flush();
+
+      expect(waitForLateStoreRehydration).toHaveBeenCalled();
+      expect(setFlagsConfig).toHaveBeenCalledTimes(2);
+      expect(setFlagsConfig).toHaveBeenLastCalledWith(
+        lateConfig.dAppConfig.flags
+      );
+      expect(validateRehydratedSession).toHaveBeenCalledTimes(2);
+      expect(restoreProvider).toHaveBeenCalledTimes(2);
+    });
+
+    it('does nothing more when the stored state arrived in time', async () => {
+      await initApp(lateConfig);
+      await flush();
+
+      expect(waitForLateStoreRehydration).not.toHaveBeenCalled();
+      expect(restoreProvider).toHaveBeenCalledTimes(1);
     });
   });
 

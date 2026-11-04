@@ -5,6 +5,7 @@ import { NativeAuthConfigType } from 'services/nativeAuth/nativeAuth.types';
 import { logoutAction } from 'store/actions/sharedActions/sharedActions';
 import { addressSelector } from 'store/selectors/accountSelectors';
 import { tokenLoginSelector } from 'store/selectors/loginInfoSelectors';
+import { chainIdSelector } from 'store/selectors/networkSelectors';
 import { getState } from 'store/store';
 
 const getMismatchReason = ({
@@ -26,27 +27,40 @@ const getMismatchReason = ({
 };
 
 export const validateRehydratedSession = ({
-  nativeAuthConfig
+  nativeAuthConfig,
+  storedChainId
 }: {
   nativeAuthConfig: NativeAuthConfigType | null;
+  // chain id of the stored network, read before this run configured its own
+  storedChainId?: string;
 }): boolean => {
-  if (!nativeAuthConfig) {
-    return false;
-  }
-
   let address: string | undefined;
   let nativeAuthToken: string | undefined;
+  let chainId: string | undefined;
 
   try {
     const state = getState();
     address = addressSelector(state);
     nativeAuthToken = tokenLoginSelector(state)?.nativeAuthToken;
+    chainId = chainIdSelector(state);
   } catch {
     // runs during bootstrap, before the store is guaranteed to be populated
     return false;
   }
 
   if (!address) {
+    return false;
+  }
+
+  if (storedChainId && chainId && storedChainId !== chainId) {
+    console.warn(
+      `[sdk-dapp] Clearing the restored session: it was made on chain ${storedChainId}, not ${chainId}.`
+    );
+    logoutAction();
+    return true;
+  }
+
+  if (!nativeAuthConfig) {
     return false;
   }
 

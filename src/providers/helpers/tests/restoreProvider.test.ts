@@ -20,16 +20,32 @@ describe('restoreProvider tests', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
-    (getState as jest.Mock).mockReturnValue({});
+    (getState as jest.Mock).mockReturnValue({ account: { address: '' } });
     (isMobileWebview as jest.Mock).mockReturnValue(false);
     (getIsInIframe as jest.Mock).mockReturnValue(false);
 
-    mockProvider = {
-      login: jest.fn().mockResolvedValue(undefined),
-      isInitialized: jest.fn().mockReturnValue(false),
-      getType: jest.fn().mockReturnValue(ProviderTypeEnum.extension)
-    };
+    mockProvider = createProvider(ProviderTypeEnum.extension);
   });
+
+  const storedAddress =
+    'erd1qyu5wthldzr8wx5c9ucg8kjagg0jfs53s8nr3zpz3hypefsdd8ssycr6th';
+  const otherAddress =
+    'erd1spyavw0956vq68xj8y4tenjpq2wd5a9p2c6j8gsz7ztyrnpxrruqzu66jx';
+
+  function createProvider(
+    type: string,
+    { address = storedAddress, isInitialized = false } = {}
+  ) {
+    return {
+      login: jest.fn().mockResolvedValue(undefined),
+      isInitialized: jest.fn().mockReturnValue(isInitialized),
+      getType: jest.fn().mockReturnValue(type),
+      getProvider: () => ({ getAddress: async () => address })
+    };
+  }
+
+  const storeSession = (account: Record<string, string>) =>
+    (getState as jest.Mock).mockReturnValue({ account });
 
   it('should return early when provider type is null', async () => {
     (providerTypeSelector as jest.Mock).mockReturnValue(null);
@@ -70,5 +86,100 @@ describe('restoreProvider tests', () => {
     });
     expect(mockProvider.login).toHaveBeenCalled();
     expect(setAccountProvider).toHaveBeenCalledWith(mockProvider);
+  });
+
+  describe('stored account', () => {
+    beforeEach(() => {
+      (providerTypeSelector as jest.Mock).mockReturnValue(
+        ProviderTypeEnum.walletConnect
+      );
+    });
+
+    it('restores a provider connected to the stored account', async () => {
+      storeSession({ address: storedAddress });
+      const provider = createProvider(ProviderTypeEnum.walletConnect);
+      (ProviderFactory.create as jest.Mock).mockResolvedValue(provider);
+
+      await restoreProvider();
+
+      expect(setAccountProvider).toHaveBeenCalledWith(provider);
+    });
+
+    it('refuses a provider connected to another account', async () => {
+      storeSession({ address: storedAddress });
+      (ProviderFactory.create as jest.Mock).mockResolvedValue(
+        createProvider(ProviderTypeEnum.walletConnect, {
+          address: otherAddress
+        })
+      );
+
+      await expect(restoreProvider()).rejects.toThrow('another account');
+      expect(setAccountProvider).not.toHaveBeenCalled();
+    });
+
+    it('accepts the signer of a session opened for another account', async () => {
+      storeSession({ address: otherAddress, signerAddress: storedAddress });
+      const provider = createProvider(ProviderTypeEnum.walletConnect);
+      (ProviderFactory.create as jest.Mock).mockResolvedValue(provider);
+
+      await restoreProvider();
+
+      expect(setAccountProvider).toHaveBeenCalledWith(provider);
+    });
+
+    it('does not ask a Ledger device for its address', async () => {
+      (providerTypeSelector as jest.Mock).mockReturnValue(
+        ProviderTypeEnum.ledger
+      );
+      storeSession({ address: storedAddress });
+      const provider = createProvider(ProviderTypeEnum.ledger, {
+        address: otherAddress
+      });
+      (ProviderFactory.create as jest.Mock).mockResolvedValue(provider);
+
+      await restoreProvider();
+
+      expect(setAccountProvider).toHaveBeenCalledWith(provider);
+    });
+  });
+
+  describe('in an iframe', () => {
+    beforeEach(() => {
+      (getIsInIframe as jest.Mock).mockReturnValue(true);
+      storeSession({ address: storedAddress });
+    });
+
+    it('keeps the stored provider when the parent does not answer the handshake', async () => {
+      (providerTypeSelector as jest.Mock).mockReturnValue(
+        ProviderTypeEnum.extension
+      );
+      const extensionProvider = createProvider(ProviderTypeEnum.extension);
+      (ProviderFactory.create as jest.Mock)
+        .mockResolvedValueOnce(createProvider(ProviderTypeEnum.webview))
+        .mockResolvedValueOnce(extensionProvider);
+
+      await restoreProvider();
+
+      expect(ProviderFactory.create).toHaveBeenLastCalledWith({
+        type: ProviderTypeEnum.extension
+      });
+      expect(setAccountProvider).toHaveBeenCalledWith(extensionProvider);
+    });
+
+    it('logs in through the parent when it answers the handshake', async () => {
+      (providerTypeSelector as jest.Mock).mockReturnValue(
+        ProviderTypeEnum.extension
+      );
+      const webviewProvider = createProvider(ProviderTypeEnum.webview, {
+        isInitialized: true
+      });
+      (ProviderFactory.create as jest.Mock).mockResolvedValue(webviewProvider);
+
+      await restoreProvider();
+
+      expect(ProviderFactory.create).toHaveBeenCalledTimes(1);
+      expect(webviewProvider.login).toHaveBeenCalled();
+      expect(setAccountProvider).toHaveBeenCalledWith(webviewProvider);
+    });
   });
 });

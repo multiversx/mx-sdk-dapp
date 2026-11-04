@@ -23,19 +23,24 @@ import {
   setProviderSettings
 } from 'store/actions/config/configActions';
 import { initializeNetwork } from 'store/actions/network/initializeNetwork';
+import { setNetworkConfig } from 'store/actions/network/networkActions';
 import {
   deferSessionExpiryCheck,
   resumeSessionExpiryCheck
 } from 'store/middleware/logoutMiddleware';
+import { chainIdSelector } from 'store/selectors/networkSelectors';
 import { defaultStorageCallback } from 'store/storage';
-import { initStore } from 'store/store';
+import { getState, initStore } from 'store/store';
 import { ThemesEnum } from 'types/theme.types';
 import { refreshAccount } from 'utils/account/refreshAccount';
 import { switchTheme } from 'utils/visual/switchTheme';
 import { InitAppType } from './initApp.types';
 import { getIsLoggedIn } from '../account/getIsLoggedIn';
 import { setGasStationMetadata } from './gasStationMetadata/setGasStationMetadata';
-import { waitForStoreRehydration } from './helpers/waitForStoreRehydration';
+import {
+  waitForLateStoreRehydration,
+  waitForStoreRehydration
+} from './helpers/waitForStoreRehydration';
 import { getAccount } from '../account/getAccount';
 import { trackTransactions } from '../trackTransactions/trackTransactions';
 import { registerWebsocketListener } from './websocket/registerWebsocket';
@@ -90,6 +95,26 @@ export function initApp(props: InitAppType): Promise<void> {
   return initPromise;
 }
 
+// runs during bootstrap, before the store is guaranteed to be populated
+const getStoredChainId = () => {
+  try {
+    return chainIdSelector(getState());
+  } catch {
+    return undefined;
+  }
+};
+
+async function startLoggedInSession(shouldStart: boolean) {
+  if (!shouldStart || !getIsLoggedIn()) {
+    return;
+  }
+
+  await refreshAccount();
+  await registerWebsocketListener(getAccount().address);
+  trackTransactions();
+  LogoutManager.getInstance().init();
+}
+
 async function restoreProviderSafely() {
   try {
     await restoreProvider();
@@ -116,6 +141,7 @@ async function runInitApp({
 
   const { getStorageCallback } = storage;
   const flags = resolveFlagsConfig(dAppConfig?.flags);
+  let lateRehydration: Promise<void> | null = null;
 
   // Managers keep the store they subscribed to, so it is created once
   if (!isAppInitialized) {
@@ -127,18 +153,25 @@ async function runInitApp({
 
     const store = initStore(getStorageCallback);
 
-    await waitForStoreRehydration({
+    const isHydrated = await waitForStoreRehydration({
       store,
       getStorageCallback
     });
+
+    if (isHydrated === false) {
+      lateRehydration = waitForLateStoreRehydration(store);
+    }
   }
 
   setFlagsConfig(dAppConfig?.flags);
 
-  const { apiAddress } = await initializeNetwork({
+  const storedChainId = getStoredChainId();
+
+  const network = await initializeNetwork({
     customNetworkConfig: dAppConfig.network,
     environment: dAppConfig.environment
   });
+  const { apiAddress } = network;
 
   let nativeAuthConfig: NativeAuthConfigType | null = null;
 
@@ -160,7 +193,7 @@ async function runInitApp({
   });
 
   if (!isAppInitialized) {
-    validateRehydratedSession({ nativeAuthConfig });
+    validateRehydratedSession({ nativeAuthConfig, storedChainId });
   }
 
   const isLoggedIn = getIsLoggedIn();
@@ -199,18 +232,37 @@ async function runInitApp({
     ? validateCustomProviders(uniqueProviders)
     : uniqueProviders;
 
+  // the stored state arrived after init went on without it and was merged over this run's config
+  const handleLateRehydration = async () => {
+    const lateStoredChainId = getStoredChainId();
+
+    setFlagsConfig(dAppConfig?.flags);
+    setNetworkConfig(network);
+    setNativeAuthConfig(nativeAuthConfig);
+    setWalletConnectConfig(dAppConfig?.providers?.walletConnect ?? null);
+    setProviderSettings(dAppConfig?.providers?.settings ?? null);
+
+    validateRehydratedSession({
+      nativeAuthConfig,
+      storedChainId: lateStoredChainId
+    });
+
+    const isProviderRestored = await restoreProviderSafely();
+    await startLoggedInSession(isProviderRestored);
+  };
+
   if (!isAppInitialized) {
     listenForLogoutAcrossTabs(clearLocalSession);
 
     const isProviderRestored = await restoreProviderSafely();
     resumeSessionExpiryCheck();
+    await startLoggedInSession(isLoggedIn && isProviderRestored);
 
-    if (isLoggedIn && isProviderRestored && getIsLoggedIn()) {
-      await refreshAccount();
-      await registerWebsocketListener(account.address);
-      trackTransactions();
-      LogoutManager.getInstance().init();
-    }
+    lateRehydration
+      ?.then(handleLateRehydration)
+      .catch((error) =>
+        console.error('[sdk-dapp] Could not apply the restored state.', error)
+      );
   }
 
   if (account?.shard != null) {

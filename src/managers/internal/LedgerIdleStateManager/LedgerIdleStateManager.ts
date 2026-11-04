@@ -5,7 +5,11 @@ import {
 } from 'providers/helpers/accountProvider';
 import { LedgerProviderStrategy } from 'providers/strategies/LedgerProviderStrategy/LedgerProviderStrategy';
 import { ProviderTypeEnum } from 'providers/types/providerFactory.types';
-import { isLoggedInSelector } from 'store/selectors/accountSelectors';
+import {
+  addressSelector,
+  isLoggedInSelector,
+  signerAddressSelector
+} from 'store/selectors/accountSelectors';
 import { loginInfoSelector } from 'store/selectors/loginInfoSelectors';
 import { isSidePanelOpenSelector } from 'store/selectors/uiSelectors';
 import { getState, getStore } from 'store/store';
@@ -44,6 +48,21 @@ export class LedgerIdleStateManager {
     const { providerType } = loginInfoSelector(state);
     const isLoggedIn = isLoggedInSelector(state);
     return Boolean(providerType === ProviderTypeEnum.ledger && isLoggedIn);
+  };
+
+  private readonly isSessionAddress = (deviceAddress?: string) => {
+    if (!deviceAddress) {
+      return false;
+    }
+
+    const state = this.store.getState();
+
+    return [addressSelector(state), signerAddressSelector(state)]
+      .filter(Boolean)
+      .some(
+        (sessionAddress) =>
+          sessionAddress.toLowerCase() === deviceAddress.toLowerCase()
+      );
   };
 
   private readonly startCheckConnectionLoop = () => {
@@ -93,7 +112,14 @@ export class LedgerIdleStateManager {
 
       const isInitialized = await createdProvider.init();
 
-      if (!isInitialized) {
+      // the session can end or change while the device connects
+      if (!isInitialized || !this.shouldCheckConnection()) {
+        return;
+      }
+
+      const deviceAddress = await createdProvider.getAddress();
+
+      if (!this.isSessionAddress(deviceAddress)) {
         return;
       }
 
