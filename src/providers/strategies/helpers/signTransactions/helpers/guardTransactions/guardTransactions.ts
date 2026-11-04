@@ -28,6 +28,9 @@ export const guardTransactions = async (transactions: Transaction[]) => {
     walletUrl: walletAddress
   });
 
-  const guardedTransactions = await provider?.guardTransactions(transactions);
-  return guardedTransactions || [];
+  if (!provider) {
+    throw new Error('Unable to initialize guardian provider');
+  }
+
+  return provider.guardTransactions(transactions);
 };

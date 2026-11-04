@@ -82,6 +82,19 @@ jest.mock('../../helpers/signMessage/signMessage', () => ({
   signMessage: jest.fn()
 }));
 
+jest.mock(
+  '../../helpers/signTransactions/helpers/guardTransactions/guardTransactions',
+  () => ({
+    guardTransactions: jest.fn()
+  })
+);
+
+const { guardTransactions: mockGuardTransactions } = jest.requireMock(
+  '../../helpers/signTransactions/helpers/guardTransactions/guardTransactions'
+) as {
+  guardTransactions: jest.Mock;
+};
+
 const { WalletConnectV2Provider: MockWalletConnectV2Provider } =
   jest.requireMock('utils/walletconnect/__sdkWalletconnectProvider') as {
     WalletConnectV2Provider: jest.Mock;
@@ -204,6 +217,8 @@ describe('WalletConnectProviderStrategy', () => {
     mockGetPendingTransactionsHandlers.mockResolvedValue(buildHandlers());
     mockSignMessageHelper.mockReset();
     mockSignMessageHelper.mockResolvedValue('signed-message');
+    mockGuardTransactions.mockReset();
+    mockGuardTransactions.mockImplementation(async (txs) => txs);
   });
 
   it('initializes provider and updates WalletConnect manager data', async () => {
@@ -347,6 +362,30 @@ describe('WalletConnectProviderStrategy', () => {
       { hash: 'tx' }
     ]);
     expect(handlers.manager.closeUI).toHaveBeenCalled();
+    expect(mockGuardTransactions).toHaveBeenCalledWith([{ hash: 'signed' }]);
+    expect(result).toEqual([{ hash: 'signed' }]);
+  });
+
+  it('signTransactions returns guarded transactions from guardTransactions', async () => {
+    const strategy = createStrategy();
+    (strategy as any).provider = mockWalletConnectProvider;
+    mockGuardTransactions.mockResolvedValueOnce([{ hash: 'guarded' }]);
+
+    const result = await strategy.signTransactions([{ hash: 'tx' } as any]);
+
+    expect(mockGuardTransactions).toHaveBeenCalledWith([{ hash: 'signed' }]);
+    expect(result).toEqual([{ hash: 'guarded' }]);
+  });
+
+  it('signTransactions skips guarding when skipGuardian is true', async () => {
+    const strategy = createStrategy();
+    (strategy as any).provider = mockWalletConnectProvider;
+
+    const result = await strategy.signTransactions([{ hash: 'tx' } as any], {
+      skipGuardian: true
+    });
+
+    expect(mockGuardTransactions).not.toHaveBeenCalled();
     expect(result).toEqual([{ hash: 'signed' }]);
   });
 

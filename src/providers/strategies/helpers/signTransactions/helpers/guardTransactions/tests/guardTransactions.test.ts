@@ -217,5 +217,24 @@ describe('guardTransactions helpers', () => {
       expect(guardFn).toHaveBeenCalledWith([txUnsigned]);
       expect(result).toEqual(guarded);
     });
+
+    it('throws when the guardian provider cannot be initialized', async () => {
+      mockedGetTransactionsNeedGuardianSigning.mockReturnValue(true);
+      mockedGetCrossWindowProvider.mockResolvedValue(null);
+
+      await expect(guardTransactions([txUnsigned])).rejects.toThrow(
+        'Unable to initialize guardian provider'
+      );
+    });
+
+    it('propagates errors thrown by the guardian provider', async () => {
+      mockedGetTransactionsNeedGuardianSigning.mockReturnValue(true);
+      const error = new Error('Transaction cancelled');
+      mockedGetCrossWindowProvider.mockResolvedValue({
+        guardTransactions: jest.fn().mockRejectedValue(error)
+      });
+
+      await expect(guardTransactions([txUnsigned])).rejects.toThrow(error);
+    });
   });
 });

@@ -262,7 +262,7 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
 
   signTransactions = async (
     transactions: Transaction[],
-    _options?: SignTransactionsOptionsType
+    options?: SignTransactionsOptionsType
   ) => {
     if (!this.provider) {
       throw new Error(ProviderErrorsEnum.notInitialized);
@@ -285,8 +285,9 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
         abortPromise
       ]);
 
-      const optionallyGuardedTransactions =
-        await guardTransactions(signedTransactions);
+      const optionallyGuardedTransactions = options?.skipGuardian
+        ? signedTransactions
+        : await guardTransactions(signedTransactions);
 
       return optionallyGuardedTransactions;
     } catch (error) {
