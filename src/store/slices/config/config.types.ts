@@ -14,6 +14,13 @@ export interface IProviderSettings {
    * @default false
    */
   clearAllStorageOnWebviewLogout?: boolean;
+  /**
+   * Webview only: when the dApp runs in an iframe, the origins of the host
+   * pages allowed to embed it (e.g. `['https://xportal.com']`). The handshake
+   * is sent only to these origins and accepted only from them.
+   * @default undefined (any parent origin)
+   */
+  webviewParentOrigins?: string[];
 }
 
 /**

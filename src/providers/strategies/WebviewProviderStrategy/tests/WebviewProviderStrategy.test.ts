@@ -123,6 +123,27 @@ describe('WebviewProviderStrategy tests', () => {
     });
   });
 
+  it('passes the configured parent origins to the provider', () => {
+    mockProviderSettings.mockReturnValue({
+      webviewParentOrigins: ['https://host.example.com']
+    });
+
+    createStrategy();
+
+    expect(WebviewProvider.getInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowedOrigins: ['https://host.example.com']
+      })
+    );
+  });
+
+  it('allows any parent origin when none are configured', () => {
+    createStrategy();
+
+    const [[options]] = WebviewProvider.getInstance.mock.calls;
+    expect(options.allowedOrigins).toBeUndefined();
+  });
+
   it('initializes provider and sets account when address provided', async () => {
     const strategy = createStrategy({ address: account.address });
 

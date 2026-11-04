@@ -455,6 +455,43 @@ describe('WebviewClient', () => {
       expect(mockSignMessage).toHaveBeenCalledTimes(1);
     });
 
+    const foreignMessage = () =>
+      `${testAddress}${createLoginToken(OTHER_ORIGIN)}`;
+
+    it.each([
+      ['a Uint8Array', () => new TextEncoder().encode(foreignMessage())],
+      ['a number array', () => Array.from(Buffer.from(foreignMessage()))],
+      ['a String object', () => new String(foreignMessage())],
+      [
+        'a serialized Buffer',
+        () => ({
+          type: 'Buffer',
+          data: Array.from(Buffer.from(foreignMessage()))
+        })
+      ],
+      ['a missing message', () => undefined]
+    ])('refuses a message sent as %s', async (_, createMessage) => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const event = createEvent({
+        type: WindowProviderRequestEnums.signMessageRequest,
+        payload: { message: createMessage() }
+      });
+
+      await handleMessage(event);
+      await flushPromises();
+
+      expect(mockSignMessage).not.toHaveBeenCalled();
+      expect(
+        (event.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        {
+          type: WindowProviderResponseEnums.signMessageResponse,
+          payload: { error: expect.any(String) }
+        },
+        { targetOrigin: CHILD_ORIGIN }
+      );
+    });
+
     it('refuses a login request whose token is not a string', async () => {
       const { handleMessage } = createClient([CHILD_ORIGIN]);
 

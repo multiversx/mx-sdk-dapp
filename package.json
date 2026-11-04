@@ -50,7 +50,7 @@
     "@multiversx/sdk-wallet-connect-provider": "6.1.5",
     "@multiversx/sdk-web-wallet-cross-window-provider": "3.2.2",
     "@multiversx/sdk-web-wallet-iframe-provider": "4.0.1",
-    "@multiversx/sdk-webview-provider": "3.2.7",
+    "@multiversx/sdk-webview-provider": "3.3.0-alpha.0",
     "immer": "10.1.1",
     "linkifyjs": "4.3.3",
     "lodash.isempty": "4.4.0",

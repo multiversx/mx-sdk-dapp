@@ -25,6 +25,8 @@ export class WebviewProviderStrategy extends BaseProviderStrategy {
   constructor(config?: WebviewProviderProps) {
     super(config?.address);
     this.provider = WebviewProvider.getInstance({
+      allowedOrigins:
+        providerSettingsSelector(getState())?.webviewParentOrigins,
       resetStateCallback: () => {
         /*
           Used in Hub to clear storage when logging out via the hub header.
