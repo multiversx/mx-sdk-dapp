@@ -122,6 +122,18 @@ describe('CrossWindowProviderStrategy tests', () => {
     expect(result).toBe(true);
   });
 
+  it('clears the account kept by the provider when nobody is logged in', async () => {
+    mockCrossWindowProvider.init.mockResolvedValue(true);
+    const strategy = new CrossWindowProviderStrategy();
+
+    await strategy.init();
+
+    expect(mockCrossWindowProvider.setAddress).not.toHaveBeenCalled();
+    expect(mockCrossWindowProvider.setAccount).toHaveBeenCalledWith({
+      address: ''
+    });
+  });
+
   it('proxies login calls to underlying provider', async () => {
     mockCrossWindowProvider.login.mockResolvedValue({
       address: account.address,

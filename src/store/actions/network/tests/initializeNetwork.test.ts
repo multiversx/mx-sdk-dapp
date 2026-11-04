@@ -61,4 +61,58 @@ describe('initializeNetwork', () => {
 
     expect(config.roundDuration).toBe(emptyNetwork.roundDuration);
   });
+
+  describe('fields left from an earlier run', () => {
+    const seedNetwork = () =>
+      initializeNetworkConfig({
+        ...emptyNetwork,
+        websocketUrl: 'ws://stale-socket.example',
+        iframeWalletAddress: 'https://stale-wallet.example'
+      });
+
+    it('are dropped for a built-in environment', async () => {
+      seedNetwork();
+
+      await initializeNetwork({ environment: EnvironmentsEnum.devnet });
+
+      const network = networkSelector(getState());
+      expect(network.websocketUrl).toBeUndefined();
+      expect(network.iframeWalletAddress).not.toBe(
+        'https://stale-wallet.example'
+      );
+    });
+
+    it('are dropped for a custom network', async () => {
+      seedNetwork();
+
+      await initializeNetwork({
+        customNetworkConfig: {
+          apiAddress,
+          walletAddress: 'https://wallet.custom.example',
+          skipFetchFromServer: true
+        }
+      });
+
+      const network = networkSelector(getState());
+      expect(network.websocketUrl).toBeUndefined();
+      expect(network.iframeWalletAddress).toBeUndefined();
+      expect(network.apiAddress).toBe(apiAddress);
+    });
+
+    it('are replaced by the configured ones', async () => {
+      seedNetwork();
+
+      await initializeNetwork({
+        customNetworkConfig: {
+          apiAddress,
+          websocketUrl: 'wss://socket.custom.example',
+          skipFetchFromServer: true
+        }
+      });
+
+      expect(networkSelector(getState()).websocketUrl).toBe(
+        'wss://socket.custom.example'
+      );
+    });
+  });
 });
