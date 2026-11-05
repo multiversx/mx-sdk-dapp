@@ -80,6 +80,62 @@ describe('signTransactionsWithProvider', () => {
     expect(secondSigned.nonce).toBe(8n);
   });
 
+  it('does not lower the account nonce when signings finish out of order', async () => {
+    const account = { address: testAddress, nonce: 7, isGuarded: false };
+    (getAccount as jest.Mock).mockImplementation(() => account);
+    (setAccountNonce as jest.Mock).mockImplementation((nonce: number) => {
+      account.nonce = nonce;
+    });
+
+    const pending: Array<() => void> = [];
+    const provider = {
+      getType: () => 'extension',
+      signTransactions: jest.fn(
+        (transactions: Transaction[]) =>
+          new Promise<Transaction[]>((resolve) =>
+            pending.push(() => resolve(transactions))
+          )
+      )
+    } as unknown as IProvider;
+
+    const first = signTransactionsWithProvider({
+      provider,
+      transactions: [createTransaction()]
+    });
+    const second = signTransactionsWithProvider({
+      provider,
+      transactions: [createTransaction()]
+    });
+
+    await new Promise(process.nextTick);
+    pending[1]();
+    await second;
+    pending[0]();
+    await first;
+
+    expect((setAccountNonce as jest.Mock).mock.calls).toEqual([[9], [9]]);
+    expect(account.nonce).toBe(9);
+  });
+
+  it('does not write the nonce of an account that logged out while signing', async () => {
+    const account = { address: testAddress, nonce: 7, isGuarded: false };
+    (getAccount as jest.Mock).mockImplementation(() => account);
+    const provider = {
+      getType: () => 'extension',
+      signTransactions: jest.fn(async (transactions) => {
+        account.address = '';
+        return transactions;
+      })
+    } as unknown as IProvider;
+
+    await signTransactionsWithProvider({
+      provider,
+      transactions: [createTransaction()]
+    });
+
+    expect(setAccountNonce).not.toHaveBeenCalled();
+  });
+
   it('holds the signed nonces until they are tracked', async () => {
     const provider = {
       getType: () => 'extension',

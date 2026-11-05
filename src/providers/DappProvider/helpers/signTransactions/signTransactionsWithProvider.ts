@@ -87,8 +87,13 @@ export async function signTransactionsWithProvider({
   const signedNonces = getNonces(getOwnTransactions(signedTransactions));
   reserveNonces(address, signedNonces);
 
-  if (signedNonces.length > 0) {
-    setAccountNonce(Math.max(nonce, ...signedNonces) + 1);
+  // a signing that finished earlier may have moved the stored nonce further already
+  const { address: currentAddress, nonce: currentNonce } = getAccount();
+
+  if (signedNonces.length > 0 && currentAddress === address) {
+    setAccountNonce(
+      Math.max(Math.max(nonce, ...signedNonces) + 1, currentNonce ?? 0)
+    );
   }
 
   return signedTransactions;

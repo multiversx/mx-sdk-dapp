@@ -218,6 +218,44 @@ describe('guardTransactions helpers', () => {
       expect(result).toEqual(guarded);
     });
 
+    describe('checks what the guardian returns', () => {
+      const guardWith = (guarded: Transaction[]) => {
+        mockedGetTransactionsNeedGuardianSigning.mockReturnValue(true);
+        mockedGetCrossWindowProvider.mockResolvedValue({
+          guardTransactions: jest.fn().mockResolvedValue(guarded)
+        });
+      };
+
+      const withNonce = (nonce: number) =>
+        Transaction.newFromPlainObject({ ...mockPendingTransaction, nonce });
+
+      it('refuses fewer transactions than were sent', async () => {
+        guardWith([txSigned]);
+
+        await expect(
+          guardTransactions([txUnsigned, withNonce(99)])
+        ).rejects.toThrow('guardian returned other transactions');
+      });
+
+      it('refuses a transaction that differs from the one sent', async () => {
+        guardWith([withNonce(99)]);
+
+        await expect(guardTransactions([txUnsigned])).rejects.toThrow(
+          'guardian returned other transactions'
+        );
+      });
+
+      it('refuses a transaction whose signature changed', async () => {
+        const resigned = Transaction.newFromPlainObject(mockPendingTransaction);
+        resigned.signature = new Uint8Array(64).fill(1);
+        guardWith([resigned]);
+
+        await expect(guardTransactions([txUnsigned])).rejects.toThrow(
+          'guardian returned other transactions'
+        );
+      });
+    });
+
     describe('with a transaction of another sender', () => {
       const coSigned = Transaction.newFromPlainObject({
         ...mockPendingTransaction,

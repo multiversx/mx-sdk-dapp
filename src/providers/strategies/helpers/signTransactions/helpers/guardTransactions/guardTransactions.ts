@@ -1,10 +1,20 @@
-import { Transaction } from 'lib/sdkCore';
+import { Transaction, TransactionComputer } from 'lib/sdkCore';
 import { getAccount } from 'methods/account/getAccount';
 import { getUsesAccountGuardian } from 'providers/strategies/helpers/signTransactions/helpers/guardTransactions/getUsesAccountGuardian';
 import { networkSelector } from 'store/selectors/networkSelectors';
 import { getState } from 'store/store';
 import { getCrossWindowProvider } from './getCrossWindowProvider';
 import { getTransactionsNeedGuardianSigning } from './getTransactionsNeedGuardianSigning';
+
+const transactionComputer = new TransactionComputer();
+
+const toHex = (bytes?: Uint8Array) => Buffer.from(bytes ?? []).toString('hex');
+
+const isSameTransaction = (requested: Transaction, guarded?: Transaction) =>
+  guarded != null &&
+  toHex(transactionComputer.computeBytesForSigning(requested)) ===
+    toHex(transactionComputer.computeBytesForSigning(guarded)) &&
+  toHex(requested.signature) === toHex(guarded.signature);
 
 /*
   Performs guard transactions if needed
@@ -42,6 +52,18 @@ export const guardTransactions = async (transactions: Transaction[]) => {
 
   if (!guardedTransactions) {
     return [];
+  }
+
+  const isSameBatch =
+    guardedTransactions.length === accountTransactions.length &&
+    accountTransactions.every((transaction, index) =>
+      isSameTransaction(transaction, guardedTransactions[index])
+    );
+
+  if (!isSameBatch) {
+    throw new Error(
+      'The guardian returned other transactions than the ones it was asked to sign'
+    );
   }
 
   if (accountTransactions.length === transactions.length) {
