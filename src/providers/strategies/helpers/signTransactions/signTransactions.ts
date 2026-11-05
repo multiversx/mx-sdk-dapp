@@ -82,6 +82,8 @@ export async function signTransactions({
     let price: number | undefined;
     let currentScreenIndex = 0;
     let isSettled = false;
+    // the panel can send events while the provider is still signing
+    let isSigning = false;
 
     const fail = (error: unknown) => {
       if (isSettled) {
@@ -144,6 +146,10 @@ export async function signTransactions({
     };
 
     const onBack = () => {
+      if (isSigning) {
+        return;
+      }
+
       if (currentScreenIndex > 0) {
         currentScreenIndex--;
         updateScreen().catch(fail);
@@ -151,6 +157,10 @@ export async function signTransactions({
     };
 
     const onSetGasPriceOption = (gasPriceOption: number = GAS_PRICE) => {
+      if (isSigning) {
+        return;
+      }
+
       try {
         const currentTransaction = allTransactions[currentScreenIndex];
         const transaction = currentTransaction.transaction;
@@ -205,22 +215,37 @@ export async function signTransactions({
       }
     };
 
-    const onNext = () => {
+    const goToNextScreen = () => {
       if (currentScreenIndex < manager.transactionsCount - 1) {
         currentScreenIndex++;
         updateScreen().catch(fail);
       }
     };
 
+    const onNext = () => {
+      if (isSigning) {
+        return;
+      }
+
+      goToNextScreen();
+    };
+
+    const markSigned = (screenIndex: number) => {
+      if (!signedIndexes.includes(screenIndex)) {
+        signedIndexes.push(screenIndex);
+      }
+    };
+
     const sign = async () => {
-      const currentTransaction = allTransactions[currentScreenIndex];
+      const screenIndex = currentScreenIndex;
+      const currentTransaction = allTransactions[screenIndex];
       const transaction = currentTransaction.transaction;
 
       const { commonData } = await getScreenCommonData();
 
       if (!commonData.needsSigning) {
-        signedIndexes.push(currentScreenIndex);
-        return onNext();
+        markSigned(screenIndex);
+        return goToNextScreen();
       }
 
       const plainTransaction = transaction.toPlainObject();
@@ -239,12 +264,12 @@ export async function signTransactions({
         return;
       }
 
-      if (signedTxs) {
-        signedIndexes.push(currentScreenIndex);
+      if (signedTxs && !signedIndexes.includes(screenIndex)) {
+        markSigned(screenIndex);
         signedTransactions.push(signedTxs[0]);
       }
 
-      const isLastScreen = currentScreenIndex === allTransactions.length - 1;
+      const isLastScreen = screenIndex === allTransactions.length - 1;
       const allSignableTransactions = allTransactions.filter(
         (tx) => tx.needsSigning
       );
@@ -253,7 +278,7 @@ export async function signTransactions({
         signedTransactions.length === allSignableTransactions.length;
 
       if (!isLastScreen || !areAllTransactionsSigned) {
-        return onNext();
+        return goToNextScreen();
       }
 
       const finalizedTransactions = await finalizeSignedTransactions({
@@ -272,7 +297,16 @@ export async function signTransactions({
     };
 
     const onSign = () => {
-      sign().catch(fail);
+      if (isSigning) {
+        return;
+      }
+
+      isSigning = true;
+      sign()
+        .catch(fail)
+        .finally(() => {
+          isSigning = false;
+        });
     };
 
     // the panel can be closed before the first screen is ready

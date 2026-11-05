@@ -28,6 +28,7 @@ import { getEgldValue } from './helpers/getEgldValue';
 import { getExtractTransactionsInfo } from './helpers/getExtractTransactionsInfo';
 import { getGasPriceOptions } from './helpers/getGasPriceOptions';
 import { getHighlight } from './helpers/getHighlight';
+import { getHighlightOccurrence } from './helpers/getHighlightOccurrence';
 import { getScCall } from './helpers/getScCall';
 import { getTokenType } from './helpers/getTokenType';
 
@@ -179,6 +180,11 @@ export async function getCommonData({
 
   const data = decodeBase64(plainTransaction?.data ?? '');
   const highlight = getHighlight(txInfo?.transactionTokenInfo);
+  const highlightOccurrence = getHighlightOccurrence({
+    data,
+    highlight,
+    transferIndex: currentTransaction?.transactionIndex ?? 0
+  });
   const decodedData = getAllDecodedFormats({ data, identifier, highlight });
   const explorerAddress = getExplorerAddress();
   const explorerLink = getExplorerLink({
@@ -220,6 +226,7 @@ export async function getCommonData({
     currentIndex: currentScreenIndex,
     currentIndexToSign,
     highlight,
+    ...(highlightOccurrence > 0 ? { highlightOccurrence } : {}),
     scCall: getScCall(txInfo?.transactionTokenInfo),
     needsSigning,
     isEditable: txInfo?.needsSigning,

@@ -42,6 +42,8 @@ export interface ISignTransactionsPanelCommonData {
   needsSigning?: boolean;
   isEditable?: boolean;
   highlight?: string | null;
+  // which occurrence of `highlight` in the data is this screen's (0 when it is the first)
+  highlightOccurrence?: number;
   scCall?: string | null;
   nextUnsignedTxIndex?: number;
   providerName?: string;

@@ -42,4 +42,32 @@ describe('getGasPriceOptions test', () => {
       { label: 'Faster', value: 1785425936 }
     ]);
   });
+
+  it('gives whole gas prices when Standard is not a multiple of 20', () => {
+    const gasPriceOptions = getGasPriceOptions({
+      shard: 0,
+      gasStationMetadata: [{ fast: 0, faster: 0 }] as any,
+      transaction: { ...secondTx, gasPrice: 1_500_000_010 },
+      initialGasPrice: 1_500_000_010
+    });
+
+    expect(gasPriceOptions.map(({ value }) => value)).toEqual([
+      1_500_000_010, 1_575_000_011, 1_650_000_011
+    ]);
+    gasPriceOptions.forEach(({ value }) =>
+      expect(Number.isInteger(value)).toBe(true)
+    );
+  });
+
+  it('keeps Fast and Faster within 30 times the Standard price', () => {
+    const [standard, fast, faster] = getGasPriceOptions({
+      shard: 0,
+      gasStationMetadata: [{ fast: 1e12, faster: 1e15 }] as any,
+      transaction: secondTx,
+      initialGasPrice: 1_000_000_000
+    });
+
+    expect(fast.value).toBeLessThanOrEqual(standard.value * 30);
+    expect(faster.value).toBe(standard.value * 30);
+  });
 });

@@ -246,5 +246,63 @@ describe('signTransactions flow', () => {
       expect(guardTransactions).not.toHaveBeenCalled();
       expect(getCommonData).toHaveBeenCalledTimes(commonDataCalls);
     });
+
+    it('ignores the panel while the provider signs', async () => {
+      const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+      const manager = SignTransactionsStateManager.getInstance();
+      const send = (event: SignEventsEnum) =>
+        manager.getEventHandlers(event).forEach((handler) => handler());
+
+      const releases: Array<() => void> = [];
+      const pendingSign = jest.fn(
+        (transactions: Transaction[]) =>
+          new Promise<Transaction[]>((resolve) =>
+            releases.push(() => resolve(transactions))
+          )
+      );
+      (getCommonData as jest.Mock).mockResolvedValue({
+        commonData: { needsSigning: true, transactionsCount: 2 }
+      });
+
+      const createTransfer = (nonce: bigint) =>
+        new Transaction({
+          nonce,
+          value: 1n,
+          sender: self,
+          receiver: destination,
+          gasLimit: 50_000n,
+          gasPrice: 1_000_000_000n,
+          chainID: 'D'
+        });
+
+      const signPromise = signTransactions({
+        transactions: [createTransfer(10n), createTransfer(11n)],
+        handleSign: pendingSign,
+        guardTransactions
+      });
+
+      await flush();
+      send(SignEventsEnum.CONFIRM);
+      await flush();
+      send(SignEventsEnum.CONFIRM);
+      send(SignEventsEnum.NEXT);
+      await flush();
+
+      expect(pendingSign).toHaveBeenCalledTimes(1);
+
+      releases[0]();
+      await flush();
+      send(SignEventsEnum.CONFIRM);
+      await flush();
+      releases[1]();
+
+      const signed = await signPromise;
+
+      expect(pendingSign).toHaveBeenCalledTimes(2);
+      expect(signed.map((transaction) => transaction.nonce)).toEqual([
+        10n,
+        11n
+      ]);
+    });
   });
 });
