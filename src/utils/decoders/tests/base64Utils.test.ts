@@ -10,7 +10,12 @@ import {
   textWithHangulFiller,
   textWithZeroWidthSpace
 } from '__mocks__/data/unicodeSamples';
-import { isStringBase64, encodeToBase64, decodeBase64 } from '../base64Utils';
+import {
+  isStringBase64,
+  encodeToBase64,
+  decodeBase64,
+  decodeBase64Url
+} from '../base64Utils';
 
 describe('isStringBase64', () => {
   it('should return true for base64 encoding of emoji string', () => {
@@ -259,5 +264,33 @@ describe('encodeToBase64 and decodeBase64 with invisible Unicode characters', ()
     const decoded = decodeBase64(encoded);
     expect(decoded).toBe(textWithZeroWidthSpace);
     expect(decoded.length).toBe(9); // 'test' (4) + '\u200B' (1) + 'text' (4)
+  });
+});
+
+describe('decodeBase64Url', () => {
+  it('decodes base64url without padding', () => {
+    const text = 'https://d.example/~~~';
+    const encoded = Buffer.from(text).toString('base64url');
+
+    expect(encoded).toMatch(/-/);
+    expect(decodeBase64Url(encoded)).toBe(text);
+  });
+
+  it('returns text that is not encoded as it is', () => {
+    expect(decodeBase64Url('https://my-dapp.example')).toBe(
+      'https://my-dapp.example'
+    );
+  });
+});
+
+describe('decodeBase64 with an incomplete character', () => {
+  it('keeps data that ends in part of a character as it is', () => {
+    const encoded = Buffer.from([0x74, 0xef, 0xbf]).toString('base64');
+
+    expect(decodeBase64(encoded)).toBe(encoded);
+  });
+
+  it('still decodes base64 without padding', () => {
+    expect(decodeBase64('dGVzdA')).toBe('test');
   });
 });

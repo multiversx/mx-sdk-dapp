@@ -5,7 +5,7 @@ export const secondsToTimeString = (seconds: number) => {
     return 'N/A time';
   }
 
-  if (seconds >= 86400) {
+  if (seconds > 86400) {
     return 'more than one day';
   }
 

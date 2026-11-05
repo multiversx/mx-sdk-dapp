@@ -30,6 +30,10 @@ export const getTextWithLinks = (text: string): TextWithLinksType => {
   };
 };
 
+// links written so that they are not recognised as links, e.g. "domain[.]com" or "hxxps://"
+const OBFUSCATED_LINK =
+  /hxxps?:\/\/|\w\s*(\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\))\s*\w/i;
+
 /**
  * @description It checks if an asset contains suspicious info
  * If it contains text with links inside, it contains scam info, or it is marked as NSFW,
@@ -42,7 +46,8 @@ export const getScamFlag = ({
   verified,
   messagePrefix = 'Message hidden due to suspicious content - '
 }: SuspiciousLinkPropsType): SuspiciousLinkType => {
-  if (verified) {
+  // a reported asset stays flagged even when it is verified
+  if (verified && !scamInfo) {
     return {
       message: '',
       textWithLinks: '',
@@ -54,8 +59,9 @@ export const getScamFlag = ({
     scamInfo?.info ?? 'suspicious content'
   }`;
   const { textWithLinks, hasLinks } = getTextWithLinks(message);
+  const hasObfuscatedLink = OBFUSCATED_LINK.test(message ?? '');
 
-  if (hasLinks || isNsfw || scamInfo) {
+  if (hasLinks || hasObfuscatedLink || isNsfw || scamInfo) {
     return {
       message: outputMessage,
       textWithLinks,

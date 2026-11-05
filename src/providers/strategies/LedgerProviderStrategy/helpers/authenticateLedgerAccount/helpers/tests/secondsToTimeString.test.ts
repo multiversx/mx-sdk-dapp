@@ -44,8 +44,12 @@ describe('secondsToTimeString tests', () => {
     expect(secondsToTimeString(7323)).toBe('2h 2min 3sec');
   });
 
+  it('shows exactly one day as 24 hours', () => {
+    expect(secondsToTimeString(86400)).toBe('24h');
+  });
+
   it('handles more than 24 hours', () => {
-    expect(secondsToTimeString(86400)).toBe('more than one day');
+    expect(secondsToTimeString(86401)).toBe('more than one day');
     expect(secondsToTimeString(100000)).toBe('more than one day');
   });
 });

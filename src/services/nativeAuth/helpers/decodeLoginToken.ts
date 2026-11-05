@@ -1,5 +1,5 @@
 import isString from 'lodash.isstring';
-import { decodeBase64 } from 'utils/decoders/base64Utils';
+import { decodeBase64Url } from 'utils/decoders/base64Utils';
 
 export interface DecodedLoginTokenType {
   blockHash: string;
@@ -23,8 +23,8 @@ export const decodeLoginToken = (
 
   try {
     const [origin, blockHash, ttl, extraInfo] = parts;
-    const parsedExtraInfo = JSON.parse(decodeBase64(extraInfo));
-    const parsedOrigin = decodeBase64(origin);
+    const parsedExtraInfo = JSON.parse(decodeBase64Url(extraInfo));
+    const parsedOrigin = decodeBase64Url(origin);
 
     return {
       ttl: Number(ttl),

@@ -1,4 +1,4 @@
-import { decodeBase64 } from 'utils/decoders/base64Utils';
+import { decodeBase64Url } from 'utils/decoders/base64Utils';
 import { DecodedLoginTokenType, decodeLoginToken } from './decodeLoginToken';
 
 function isString(x: any) {
@@ -29,8 +29,8 @@ export const decodeNativeAuthToken = (
 
   try {
     const [address, body, signature] = parts;
-    const parsedAddress = decodeBase64(address);
-    const parsedBody = decodeBase64(body);
+    const parsedAddress = decodeBase64Url(address);
+    const parsedBody = decodeBase64Url(body);
     const parsedInitToken = decodeLoginToken(parsedBody);
 
     if (!parsedInitToken) {
