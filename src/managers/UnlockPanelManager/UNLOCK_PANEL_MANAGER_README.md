@@ -34,8 +34,9 @@ const unlockPanelManager = UnlockPanelManager.init({
 ```
 
 - **loginHandler**: Required. Either a callback (called after login) or a function that handles the login process (see advanced usage below).
+- **handlesLogin**: Optional. `true` when `loginHandler` performs the login itself, `false` when it is a callback. When not set, a handler that declares parameters is treated as performing the login.
 - **onClose**: Optional. Called when the user closes the panel without logging in.
-- **allowedProviders**: Optional. Array of provider types to show (default: all).
+- **allowedProviders**: Optional. Array of provider types to show (default: all). A login with a provider the panel does not show is refused.
 
 ### Opening the Panel
 

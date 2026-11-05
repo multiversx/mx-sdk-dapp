@@ -47,12 +47,22 @@ export async function loginWithNativeToken({
     return null;
   }
 
+  const usedLoginToken = await getMultisigLoginToken({
+    loginData,
+    nativeAuthConfig,
+    loginToken
+  });
+
+  const onBehalfOf = loginResult?.multisig ?? loginResult?.impersonate;
+
   // nativeAuthToken received from hub login
   const accessToken = loginResult?.accessToken;
   const isAccessTokenUsable = isAccessTokenForLogin({
     accessToken,
     address,
-    origin: buildNativeAuthConfig(nativeAuthConfig).origin
+    origin: buildNativeAuthConfig(nativeAuthConfig).origin,
+    loginTokens: [loginToken, usedLoginToken],
+    accountAddress: onBehalfOf ? String(onBehalfOf) : address
   });
 
   if (accessToken && !isAccessTokenUsable) {
@@ -60,12 +70,6 @@ export async function loginWithNativeToken({
       '[sdk-dapp] The accessToken returned by the provider does not match this login'
     );
   }
-
-  const usedLoginToken = await getMultisigLoginToken({
-    loginData,
-    nativeAuthConfig,
-    loginToken
-  });
 
   const nativeAuthToken = isAccessTokenUsable
     ? accessToken

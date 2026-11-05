@@ -95,6 +95,21 @@ export function initApp(props: InitAppType): Promise<void> {
   return initPromise;
 }
 
+const getWindowProviders = (): ICustomProvider[] => {
+  const providers = (safeWindow as any)?.multiversx?.providers;
+
+  if (!Array.isArray(providers)) {
+    return [];
+  }
+
+  return providers.filter(
+    (provider) =>
+      provider != null &&
+      typeof provider === 'object' &&
+      typeof provider.type === 'string'
+  );
+};
+
 // runs during bootstrap, before the store is guaranteed to be populated
 const getStoredChainId = () => {
   try {
@@ -206,8 +221,7 @@ async function runInitApp({
 
   const { strictProviderRegistration } = flags;
 
-  const windowProviders: ICustomProvider[] =
-    (safeWindow as any)?.multiversx?.providers ?? [];
+  const windowProviders = getWindowProviders();
 
   if (!strictProviderRegistration && windowProviders.length > 0) {
     warnInsecureDefault(
@@ -223,14 +237,15 @@ async function runInitApp({
     ...(strictProviderRegistration ? [] : windowProviders)
   ];
 
-  const uniqueProviders = usedProviders.filter(
+  // validated first, so an invalid entry does not hide a valid one of the same type
+  const registeredProviders = strictProviderRegistration
+    ? validateCustomProviders(usedProviders)
+    : usedProviders;
+
+  ProviderFactory.customProviders = registeredProviders.filter(
     (provider, index, arr) =>
       index === arr.findIndex((item) => item.type === provider.type)
   );
-
-  ProviderFactory.customProviders = strictProviderRegistration
-    ? validateCustomProviders(uniqueProviders)
-    : uniqueProviders;
 
   // the stored state arrived after init went on without it and was merged over this run's config
   const handleLateRehydration = async () => {

@@ -93,6 +93,9 @@ describe('loginWithNativeToken tests', () => {
         signerAddress: account.address
       })
     );
+    expect(isAccessTokenForLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ accountAddress: multisigAddress })
+    );
   });
 
   describe('when the provider returns an accessToken', () => {
@@ -122,7 +125,9 @@ describe('loginWithNativeToken tests', () => {
       expect(isAccessTokenForLogin).toHaveBeenCalledWith({
         accessToken,
         address: account.address,
-        origin: nativeAuthConfig.origin
+        origin: nativeAuthConfig.origin,
+        loginTokens: ['login.token', 'login.token'],
+        accountAddress: account.address
       });
       expect(nativeAuthClient.getToken).not.toHaveBeenCalled();
       expect(setTokenLogin).toHaveBeenCalledWith(

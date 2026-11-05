@@ -13,21 +13,28 @@ const signature = 'ab'.repeat(64);
 const encode = (value: string) =>
   Buffer.from(value).toString('base64').replace(/=+$/, '');
 
-const buildAccessToken = ({
-  tokenAddress = address,
+const buildLoginToken = ({
   tokenOrigin = origin,
-  timestamp = getUnixTimestamp(),
-  ttl = 86400
-} = {}) => {
-  const body = [
+  timestamp = getUnixTimestamp() as number | null,
+  ttl = 86400,
+  extraInfo = {} as Record<string, string>
+} = {}) =>
+  [
     encode(tokenOrigin),
     blockHash,
     ttl,
-    encode(JSON.stringify({ timestamp }))
+    encode(JSON.stringify({ ...extraInfo, timestamp }))
   ].join('.');
 
-  return [encode(tokenAddress), encode(body), signature].join('.');
-};
+const buildAccessToken = ({
+  tokenAddress = address,
+  ...loginTokenOptions
+}: { tokenAddress?: string } & Parameters<typeof buildLoginToken>[0] = {}) =>
+  [
+    encode(tokenAddress),
+    encode(buildLoginToken(loginTokenOptions)),
+    signature
+  ].join('.');
 
 describe('isAccessTokenForLogin', () => {
   it('accepts a token issued to the login address, for this origin', () => {
@@ -83,6 +90,65 @@ describe('isAccessTokenForLogin', () => {
       isAccessTokenForLogin({
         accessToken: buildAccessToken({
           timestamp: getUnixTimestamp() - 2 * 86400
+        }),
+        address,
+        origin
+      })
+    ).toBe(false);
+  });
+
+  it('rejects a token without a timestamp', () => {
+    expect(
+      isAccessTokenForLogin({
+        accessToken: buildAccessToken({ timestamp: null }),
+        address,
+        origin
+      })
+    ).toBe(false);
+  });
+
+  it('accepts a token built on the login token of this login', () => {
+    const timestamp = getUnixTimestamp();
+
+    expect(
+      isAccessTokenForLogin({
+        accessToken: buildAccessToken({ timestamp }),
+        address,
+        origin,
+        loginTokens: [buildLoginToken({ timestamp })]
+      })
+    ).toBe(true);
+  });
+
+  it('rejects a token built on another login token', () => {
+    expect(
+      isAccessTokenForLogin({
+        accessToken: buildAccessToken(),
+        address,
+        origin,
+        loginTokens: [buildLoginToken({ timestamp: getUnixTimestamp() - 60 })]
+      })
+    ).toBe(false);
+  });
+
+  it('accepts a token issued on behalf of the account being logged in', () => {
+    expect(
+      isAccessTokenForLogin({
+        accessToken: buildAccessToken({
+          extraInfo: { multisig: otherAddress }
+        }),
+        address,
+        origin,
+        accountAddress: otherAddress
+      })
+    ).toBe(true);
+  });
+
+  it('rejects a token issued on behalf of another account', () => {
+    expect(
+      isAccessTokenForLogin({
+        accessToken: buildAccessToken({
+          extraInfo: { impersonate: otherAddress }
         }),
         address,
         origin

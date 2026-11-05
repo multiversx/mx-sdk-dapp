@@ -78,4 +78,20 @@ describe('getMultisigLoginToken tests', () => {
     });
     expect(result).toBe(modifiedLoginToken);
   });
+
+  test('keeps the configured extraInfo next to the multisig address', async () => {
+    mockInitialize.mockResolvedValueOnce(modifiedLoginToken);
+
+    await getMultisigLoginToken({
+      loginData,
+      nativeAuthConfig: { ...nativeAuthConfig, extraInfo: { app: 'dapp' } },
+      loginToken: originalLoginToken
+    });
+
+    expect(nativeAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        extraInfo: { app: 'dapp', multisig: loginData.multisig }
+      })
+    );
+  });
 });

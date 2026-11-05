@@ -469,6 +469,57 @@ describe('initApp tests', () => {
 
       expect(ProviderFactory.customProviders).toEqual([authoredProvider]);
     });
+
+    it('ignores a window.multiversx.providers value that is not a list', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => null);
+      (mockSafeWindow.multiversx as any).providers = {
+        length: 1,
+        0: rogueProvider
+      };
+
+      await expect(
+        initApp({
+          dAppConfig: {
+            environment: EnvironmentsEnum.devnet,
+            nativeAuth: false
+          }
+        })
+      ).resolves.toBeUndefined();
+
+      expect(ProviderFactory.customProviders).toEqual([]);
+    });
+
+    it('drops window.multiversx.providers entries that are not providers', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => null);
+      mockSafeWindow.multiversx.providers = [
+        null,
+        'provider',
+        { name: 'No type' },
+        rogueProvider
+      ];
+
+      await initApp({
+        dAppConfig: { environment: EnvironmentsEnum.devnet, nativeAuth: false }
+      });
+
+      expect(ProviderFactory.customProviders).toEqual([rogueProvider]);
+    });
+
+    it('keeps a valid provider passed after an invalid one of the same type', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => null);
+      const invalidProvider = { ...authoredProvider, name: '' };
+
+      await initApp({
+        dAppConfig: {
+          environment: EnvironmentsEnum.devnet,
+          nativeAuth: false,
+          flags: { strictProviderRegistration: true }
+        },
+        customProviders: [invalidProvider, authoredProvider]
+      });
+
+      expect(ProviderFactory.customProviders).toEqual([authoredProvider]);
+    });
   });
 
   describe('Scenario 2: User is not logged in', () => {

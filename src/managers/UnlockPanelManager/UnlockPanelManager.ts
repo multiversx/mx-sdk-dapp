@@ -18,6 +18,14 @@ import { SidePanelBaseManager } from '../internal/SidePanelBaseManager';
 import { getIsSimpleLoginCallback } from './helpers/getIsSimpleLoginCallback';
 import { getProvidersList } from './helpers/getProviderList';
 
+const getHttpsUrl = (url?: string | null) => {
+  try {
+    return url && new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+};
+
 interface IUnlockPanelManagerData {
   providers: IProviderBase[] | null;
   walletAddress: string | null;
@@ -35,6 +43,7 @@ export class UnlockPanelManager extends SidePanelBaseManager<
 
   private static instance: UnlockPanelManager;
   private static loginHandler: LoginHandlerType | null = null;
+  private static handlesLogin?: boolean;
   private static onClose: OnCloseUnlockPanelType | null = null;
   private static allowedProviders?: ProviderType[] | null = null;
   private static onCancelLogin?: (() => Promise<void>) | null = null;
@@ -58,6 +67,7 @@ export class UnlockPanelManager extends SidePanelBaseManager<
 
   public static init(params: UnlockPanelManagerInitParamsType) {
     this.loginHandler = params.loginHandler;
+    this.handlesLogin = params.handlesLogin;
     this.allowedProviders = params.allowedProviders;
 
     if (params.onClose) {
@@ -75,17 +85,18 @@ export class UnlockPanelManager extends SidePanelBaseManager<
     return this.getInstance();
   }
 
-  public openUnlockPanel = async () => {
-    const { walletAddress } = networkSelector(getState());
-
-    const providers = getProvidersList(
+  private readonly getProviders = () =>
+    getProvidersList(
       ProviderFactory.customProviders,
       UnlockPanelManager.allowedProviders
     );
 
+  public openUnlockPanel = async () => {
+    const { walletAddress } = networkSelector(getState());
+
     this.data = {
-      providers,
-      walletAddress
+      providers: this.getProviders(),
+      walletAddress: getHttpsUrl(walletAddress)
     };
 
     await this.openUI();
@@ -132,8 +143,26 @@ export class UnlockPanelManager extends SidePanelBaseManager<
       );
     }
 
+    const isShownProvider = this.getProviders().some(
+      (provider) => provider.type === type
+    );
+
+    if (!isShownProvider) {
+      console.error(`Provider "${type}" is not offered by the unlock panel.`);
+      this.eventBus?.publish(
+        UnlockPanelEventsEnum.CANCEL_IN_PROVIDER,
+        this.data
+      );
+      return;
+    }
+
     try {
-      if (getIsSimpleLoginCallback(UnlockPanelManager.loginHandler)) {
+      if (
+        getIsSimpleLoginCallback(
+          UnlockPanelManager.loginHandler,
+          UnlockPanelManager.handlesLogin
+        )
+      ) {
         const provider = await ProviderFactory.create({ type, anchor });
         const token = UnlockPanelManager.token;
         const loginResult = await provider.login(token ? { token } : undefined);
