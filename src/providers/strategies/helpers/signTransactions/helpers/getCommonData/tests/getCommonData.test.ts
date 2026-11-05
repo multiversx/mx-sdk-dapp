@@ -113,6 +113,7 @@ describe('getCommonData tests', () => {
         explorerLink:
           'https://devnet-explorer.multiversx.com/accounts/erd1dm9uxpf5awkn7uhju7zjn9lde0dhahy0qaxqqlu26xcuuw27qqrsqfmej3',
         origin: 'http://localhost',
+        sender: testAddress,
         username: undefined
       },
       fungibleTransaction: null,
@@ -130,6 +131,7 @@ describe('getCommonData tests', () => {
         `${testNetwork.apiAddress}/accounts/${testAddress}`, // fetching the account of the sender
         mockResponse({
           ...account,
+          address: testAddress,
           activeGuardianAddress: testReceiver,
           activeGuardianActivationEpoch: 351,
           activeGuardianServiceUid: 'MultiversXSafeguard'
@@ -260,6 +262,7 @@ describe('when the gas limit is updated', () => {
         explorerLink:
           'https://devnet-explorer.multiversx.com/accounts/erd1dm9uxpf5awkn7uhju7zjn9lde0dhahy0qaxqqlu26xcuuw27qqrsqfmej3',
         origin: 'http://localhost',
+        sender: testAddress,
         username: undefined
       },
 
@@ -353,6 +356,7 @@ describe('when the gas limit is updated', () => {
         explorerLink:
           'https://devnet-explorer.multiversx.com/accounts/erd1dm9uxpf5awkn7uhju7zjn9lde0dhahy0qaxqqlu26xcuuw27qqrsqfmej3',
         origin: 'http://localhost',
+        sender: testAddress,
         username: undefined
       },
       fungibleTransaction: null,

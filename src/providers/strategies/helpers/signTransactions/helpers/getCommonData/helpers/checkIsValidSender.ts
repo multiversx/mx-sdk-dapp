@@ -20,7 +20,7 @@ export const checkIsValidSender = (
   address: string | string[]
 ) => {
   if (!senderAccount || !senderAccount.address) {
-    return true;
+    return false;
   }
 
   // Allow sender to be different than the logged in address if the origin is multiversx.com

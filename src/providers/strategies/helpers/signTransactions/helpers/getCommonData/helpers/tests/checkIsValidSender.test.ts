@@ -12,13 +12,13 @@ describe('checkIsValidSender tests', () => {
     jest.clearAllMocks();
   });
 
-  test('should return true if senderAccount is null', () => {
+  test('should return false if senderAccount is null', () => {
     expect(
       checkIsValidSender(
         null,
         'erd1axhx4kenjlae6sknq7zjg2g4fvzavv979r2fg425p62wkl84avtqsf7vvv'
       )
-    ).toBe(true);
+    ).toBe(false);
   });
 
   test('should return true if address matches senderAccount.address', () => {

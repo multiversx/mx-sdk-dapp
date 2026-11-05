@@ -39,6 +39,7 @@ export type GetCommonDataPropsType = {
   signedIndexes: number[];
   egldLabel: string;
   address: string;
+  signerAddress?: string;
   shard?: number;
   username?: string;
   parsedTransactionsByDataField: Record<string, TransactionDataTokenType>;
@@ -56,6 +57,7 @@ export async function getCommonData({
   gasPriceData,
   price,
   address,
+  signerAddress,
   username,
   shard,
   signedIndexes,
@@ -83,6 +85,7 @@ export async function getCommonData({
     sender,
     apiAddress: network.apiAddress,
     address,
+    signerAddress,
     parsedTransactionsByDataField
   });
 
@@ -222,6 +225,8 @@ export async function getCommonData({
     isEditable: txInfo?.needsSigning,
     providerName,
     address,
+    sender,
+    ...(txInfo?.relayer ? { relayer: txInfo.relayer } : {}),
     username,
     origin: safeWindow.location?.origin,
     ...(txInfo?.receiverScamInfo

@@ -11,6 +11,7 @@ import { cancelCrossWindowAction } from 'providers/helpers/cancelCrossWindowActi
 import { finalizeSignedTransactions } from 'providers/strategies/helpers/signTransactions/helpers/finalizeSignedTransactions';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { setIsSidePanelOpen } from 'store/actions/ui/uiActions';
+import { signerAddressSelector } from 'store/selectors/accountSelectors';
 import { providerSettingsSelector } from 'store/selectors/configSelectors';
 import { networkSelector } from 'store/selectors/networkSelectors';
 import { getState } from 'store/store';
@@ -37,6 +38,7 @@ export async function signTransactions({
   }
 
   const { address, shard, username } = getAccount();
+  const signerAddress = signerAddressSelector(getState());
   const network = networkSelector(getState());
   const providerConfig = providerSettingsSelector(getState());
 
@@ -102,6 +104,7 @@ export async function signTransactions({
         gasPriceData: manager.getGasPriceData(transaction),
         price,
         address,
+        signerAddress,
         username,
         shard,
         signedIndexes,

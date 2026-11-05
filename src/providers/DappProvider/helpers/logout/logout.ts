@@ -9,6 +9,7 @@ import { websocketManager } from 'methods/initApp/websocket/registerWebsocket';
 import { broadcastLogoutAcrossTabs } from 'providers/DappProvider/helpers/logout/broadcastLogoutAcrossTabs';
 import { setAccountProvider } from 'providers/helpers/accountProvider';
 import { emptyProvider } from 'providers/helpers/emptyProvider';
+import { clearFlaggedReceivers } from 'providers/strategies/helpers/signTransactions/helpers/getCommonData/helpers/getExtractTransactionsInfo';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { logoutAction } from 'store/actions/sharedActions/sharedActions';
 import { clearNonceReservations } from 'utils/account/nonceReservations';
@@ -36,6 +37,7 @@ export const clearLocalSession = () => {
   setAccountProvider(null);
   LogoutManager.getInstance().stop();
   clearNonceReservations();
+  clearFlaggedReceivers();
   tokenDataStorage.clear();
 
   // Clear all active subscriptions on logout

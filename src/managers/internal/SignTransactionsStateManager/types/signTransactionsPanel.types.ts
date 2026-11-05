@@ -46,6 +46,10 @@ export interface ISignTransactionsPanelCommonData {
   nextUnsignedTxIndex?: number;
   providerName?: string;
   address?: string;
+  // the transaction's sender, which can differ from `address` (e.g. a multisig or guarded account)
+  sender?: string;
+  // the account paying the fee of a relayed transaction
+  relayer?: string;
   username?: string;
   origin?: string;
   explorerLink?: string;
