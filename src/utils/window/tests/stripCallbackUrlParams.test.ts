@@ -36,4 +36,18 @@ describe('stripCallbackUrlParams', () => {
       })
     ).toThrow('Callback url origin is not allowed');
   });
+
+  it('strips the params of a vscode url', () => {
+    expect(
+      stripCallbackUrlParams(
+        'vscode://elrond.vscode-elrond-ide/auth?address=erd1qqq&state=1#done'
+      )
+    ).toBe('vscode://elrond.vscode-elrond-ide/auth?state=1#done');
+  });
+
+  it('strips the params of a url without a host', () => {
+    expect(stripCallbackUrlParams('myapp:callback?address=erd1qqq')).toBe(
+      'myapp:callback'
+    );
+  });
 });

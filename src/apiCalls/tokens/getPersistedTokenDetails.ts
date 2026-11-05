@@ -79,7 +79,9 @@ export async function getPersistedTokenDetails({
 
   try {
     const selectedToken = await getPersistedToken<TokenInfoResponse>(
-      `${network.apiAddress}/${tokenEndpoint}/${tokenIdentifier}`
+      `${network.apiAddress}/${tokenEndpoint}/${encodeURIComponent(
+        tokenIdentifier
+      )}`
     );
 
     validateApiResponse({

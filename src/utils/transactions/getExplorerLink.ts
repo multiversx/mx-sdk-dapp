@@ -31,6 +31,29 @@ export function getExplorerLink({
       logError(`Link not prepended by / : ${to}`);
       to = `/${to}`;
     }
-    return explorerAddress ? `${explorerAddress}${to}` : to;
+
+    // "//host" and "/\\host" point to another host
+    if (/^\/[/\\]/.test(to)) {
+      logError(`Unsupported path in explorer link: ${to}`);
+      return '';
+    }
+
+    if (!explorerAddress) {
+      return to;
+    }
+
+    const link = `${explorerAddress}${to}`;
+
+    try {
+      if (!ALLOWED_PROTOCOLS.includes(new URL(link).protocol)) {
+        logError(`Unsupported protocol in explorer link: ${link}`);
+        return '';
+      }
+    } catch {
+      logError(`Invalid explorer link: ${link}`);
+      return '';
+    }
+
+    return link;
   }
 }

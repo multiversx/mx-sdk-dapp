@@ -30,7 +30,9 @@ export async function getTokenDetails({
 
   try {
     const { data: selectedToken } = await axiosInstance.get<TokenInfoResponse>(
-      `${network.apiAddress}/${tokenEndpoint}/${tokenIdentifier}`
+      `${network.apiAddress}/${tokenEndpoint}/${encodeURIComponent(
+        tokenIdentifier
+      )}`
     );
 
     validateApiResponse({

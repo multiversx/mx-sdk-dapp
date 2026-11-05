@@ -75,4 +75,13 @@ describe('getPersistedTokenDetails', () => {
 
     expect(result.displayRisk).toBe(DisplayRiskEnum.suspicious);
   });
+
+  it('keeps the token identifier inside one path segment', async () => {
+    mockedGetPersistedToken.mockResolvedValueOnce(testToken);
+
+    await getPersistedTokenDetails({ tokenId: 'ABC-123456/../accounts' });
+
+    const [[url]] = mockedGetPersistedToken.mock.calls;
+    expect(url).toMatch(/\/ABC-123456%2F\.\.%2Faccounts$/);
+  });
 });

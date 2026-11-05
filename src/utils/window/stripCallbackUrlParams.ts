@@ -31,13 +31,12 @@ export const stripCallbackUrlParams = (
   const pathname =
     url.pathname === '/' && !targetURL.endsWith('/') ? '' : url.pathname;
 
-  if (url.protocol === 'vscode:') {
-    return targetURL;
-  }
+  const base =
+    url.origin !== 'null'
+      ? url.origin
+      : `${url.protocol}${url.host ? `//${url.host}` : ''}`;
 
-  return `${url.origin}${pathname}${questionMark}${params.toString()}${
-    url.hash
-  }`;
+  return `${base}${pathname}${questionMark}${params.toString()}${url.hash}`;
 };
 
 export const sanitizeCallbackUrl = (

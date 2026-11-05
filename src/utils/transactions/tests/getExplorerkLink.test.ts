@@ -49,4 +49,27 @@ describe('getExplorerLink tests', () => {
 
     expect(result).toEqual(to);
   });
+
+  it.each(['//other.example/accounts', '/\\other.example/accounts'])(
+    'returns an empty string for the path %s that points to another host',
+    (to) => {
+      jest.spyOn(console, 'error').mockImplementation(() => null);
+
+      expect(getExplorerLink({ explorerAddress: '', to })).toEqual('');
+      expect(
+        getExplorerLink({
+          explorerAddress: 'https://explorer.multiversx.com',
+          to
+        })
+      ).toEqual('');
+    }
+  );
+
+  it('returns an empty string when the explorer address is not an http url', () => {
+    jest.spyOn(console, 'error').mockImplementation(() => null);
+
+    expect(
+      getExplorerLink({ explorerAddress: 'ftp://explorer.example', to: '/tx' })
+    ).toEqual('');
+  });
 });
