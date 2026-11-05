@@ -1,6 +1,5 @@
 import { account } from '__mocks__/data/storeData/account';
 import { network } from '__mocks__/data/storeData/network';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { ProviderTypeEnum } from '../../../types/providerFactory.types';
 import { CrossWindowProviderStrategy } from '../CrossWindowProviderStrategy';
 
@@ -202,7 +201,7 @@ describe('CrossWindowProviderStrategy tests', () => {
       expect.objectContaining({
         message,
         cancelAction: strategy.cancelAction,
-        providerType: providerLabels.crossWindow
+        providerType: ProviderTypeEnum.crossWindow
       })
     );
     expect(result).toBe(message);

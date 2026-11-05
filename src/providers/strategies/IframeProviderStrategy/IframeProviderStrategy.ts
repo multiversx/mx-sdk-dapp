@@ -1,4 +1,3 @@
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { IframeProvider } from 'lib/sdkWebWalletIframeProvider';
@@ -119,7 +118,7 @@ export class IframeProviderStrategy extends BaseProviderStrategy {
       message,
       handleSignMessage: this.provider.signMessage.bind(this.provider),
       cancelAction: this.cancelAction,
-      providerType: providerLabels[ProviderTypeEnum.metamask]
+      providerType: ProviderTypeEnum.metamask
     });
 
     return signedMessage;

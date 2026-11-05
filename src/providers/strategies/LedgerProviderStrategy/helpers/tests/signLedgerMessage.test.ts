@@ -1,6 +1,6 @@
 import { testAddress } from '__mocks__';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Address, Message } from 'lib/sdkCore';
+import { ProviderTypeEnum } from 'providers/types/providerFactory.types';
 import { signMessage } from '../../../helpers/signMessage/signMessage';
 import { signLedgerMessage } from '../signLedgerMessage';
 
@@ -44,7 +44,7 @@ describe('signLedgerMessage tests', () => {
     expect(mockSignMessage).toHaveBeenCalledWith({
       message: mockMessage,
       handleSignMessage: mockHandleSignMessage,
-      providerType: providerLabels.ledger
+      providerType: ProviderTypeEnum.ledger
     });
     expect(result).toEqual(signedMessage);
   });

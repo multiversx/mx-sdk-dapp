@@ -1,5 +1,5 @@
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message } from 'lib/sdkCore';
+import { ProviderTypeEnum } from 'providers/types/providerFactory.types';
 import { getLedgerErrorCodes } from './getLedgerErrorCodes';
 import { signMessage } from '../../helpers/signMessage/signMessage';
 
@@ -14,7 +14,7 @@ export async function signLedgerMessage({
     const signedMessage = await signMessage({
       message,
       handleSignMessage: handleSignMessage,
-      providerType: providerLabels.ledger
+      providerType: ProviderTypeEnum.ledger
     });
     return signedMessage;
   } catch (error) {

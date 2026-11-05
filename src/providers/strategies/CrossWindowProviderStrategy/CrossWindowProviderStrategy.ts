@@ -1,4 +1,3 @@
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { CrossWindowProvider } from 'lib/sdkWebWalletCrossWindowProvider';
@@ -112,7 +111,7 @@ export class CrossWindowProviderStrategy extends BaseProviderStrategy {
       message,
       handleSignMessage: this.provider.signMessage.bind(this.provider),
       cancelAction: this.cancelAction,
-      providerType: providerLabels.crossWindow
+      providerType: ProviderTypeEnum.crossWindow
     });
 
     return signedMessage;

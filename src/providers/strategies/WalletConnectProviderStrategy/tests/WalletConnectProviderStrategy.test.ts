@@ -3,7 +3,6 @@ import {
   SessionTypes
 } from '@multiversx/sdk-wallet-connect-provider/out';
 import { account as storeAccount } from '__mocks__/data/storeData/account';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { fallbackWalletConnectConfigurations } from 'constants/walletConnect.constants';
 import { WalletConnectOptionalMethodsEnum } from 'utils/walletconnect/__sdkWalletconnectProvider';
 import { ProviderTypeEnum } from '../../../types/providerFactory.types';
@@ -402,7 +401,7 @@ describe('WalletConnectProviderStrategy', () => {
         message,
         handleSignMessage: expect.any(Function),
         cancelAction: strategy.cancelAction,
-        providerType: providerLabels.walletConnect
+        providerType: ProviderTypeEnum.walletConnect
       })
     );
     expect(result).toBe('signed-message');

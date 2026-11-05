@@ -20,11 +20,28 @@ type SignMessageWithModalPropsType<T> = {
   providerType: string;
 };
 
-const isProviderType = (
-  allProviders: ICustomProvider[],
-  type: string
-): type is ProviderType =>
-  allProviders.some((provider) => provider.type === type);
+const builtInProviderTypes: string[] = Object.values(ProviderTypeEnum);
+
+const getProviderKey = (
+  customProviders: ICustomProvider[],
+  labels: Record<string, string>,
+  providerType: string
+): ProviderType => {
+  const isKnownType =
+    builtInProviderTypes.includes(providerType) ||
+    customProviders.some((provider) => provider.type === providerType);
+
+  if (isKnownType) {
+    return providerType as ProviderType;
+  }
+
+  // callers used to pass the provider's label
+  const typeOfLabel = Object.keys(labels).find(
+    (type) => labels[type] === providerType
+  );
+
+  return (typeOfLabel as ProviderType) ?? ProviderTypeEnum.none;
+};
 
 export async function signMessage<T>({
   message,
@@ -83,9 +100,11 @@ export async function signMessage<T>({
       handleClose
     );
 
-    const providerKey = isProviderType(allProviders, providerType)
-      ? providerType
-      : ProviderTypeEnum.none;
+    const providerKey = getProviderKey(
+      allProviders,
+      allProviderLabels,
+      providerType
+    );
 
     manager.updateData({
       name: allProviderLabels[providerKey],

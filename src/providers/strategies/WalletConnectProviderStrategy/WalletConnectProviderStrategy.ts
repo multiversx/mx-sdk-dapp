@@ -3,7 +3,6 @@ import {
   SessionTypes,
   OptionalOperation
 } from '@multiversx/sdk-wallet-connect-provider/out';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { fallbackWalletConnectConfigurations } from 'constants/walletConnect.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
@@ -353,7 +352,7 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
         message,
         handleSignMessage: this.provider.signMessage.bind(this.provider),
         cancelAction: this.cancelAction,
-        providerType: providerLabels.walletConnect
+        providerType: ProviderTypeEnum.walletConnect
       }),
       abortPromise
     ]);

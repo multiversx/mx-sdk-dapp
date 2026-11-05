@@ -1,5 +1,4 @@
 import { ExtensionProvider } from '@multiversx/sdk-extension-provider/out/extensionProvider';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { SignTransactionsOptionsType } from 'providers/DappProvider/helpers/signTransactions/signTransactionsWithProvider';
@@ -107,7 +106,7 @@ export class ExtensionProviderStrategy extends BaseProviderStrategy {
       handleSignMessage: (messageToSign: Message) =>
         this.withExtensionReply(() => this.provider.signMessage(messageToSign)),
       cancelAction: this.cancelAction,
-      providerType: providerLabels.extension
+      providerType: ProviderTypeEnum.extension
     });
 
     return signedMessage;
