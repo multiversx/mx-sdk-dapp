@@ -41,6 +41,7 @@ export type GetCommonDataPropsType = {
   egldLabel: string;
   address: string;
   signerAddress?: string;
+  origin?: string;
   shard?: number;
   username?: string;
   parsedTransactionsByDataField: Record<string, TransactionDataTokenType>;
@@ -59,6 +60,7 @@ export async function getCommonData({
   price,
   address,
   signerAddress,
+  origin,
   username,
   shard,
   signedIndexes,
@@ -235,7 +237,7 @@ export async function getCommonData({
     sender,
     ...(txInfo?.relayer ? { relayer: txInfo.relayer } : {}),
     username,
-    origin: safeWindow.location?.origin,
+    origin: origin ?? safeWindow.location?.origin,
     ...(txInfo?.receiverScamInfo
       ? { receiverScamInfo: txInfo.receiverScamInfo }
       : {}),

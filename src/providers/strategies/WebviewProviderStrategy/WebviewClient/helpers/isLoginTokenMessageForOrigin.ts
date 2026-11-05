@@ -7,9 +7,17 @@ const encodeOrigin = (origin: string) =>
     .replace(/\//g, '_')
     .replace(/=/g, '');
 
-export const isLoginTokenMessage = (message: unknown): message is string => {
+// a native auth signature covers `${address}${loginToken}`, and a login token has 4 dot-separated parts
+export const isLoginTokenMessage = (
+  message: unknown,
+  address?: string
+): message is string => {
   if (typeof message !== 'string') {
     return false;
+  }
+
+  if (address && message.startsWith(address)) {
+    return message.slice(address.length).split('.').length >= 4;
   }
 
   const parts = message.split('.');
@@ -26,7 +34,7 @@ export const isLoginTokenMessageForOrigin = ({
   message: unknown;
   origin: string;
 }) => {
-  if (!isLoginTokenMessage(message)) {
+  if (!isLoginTokenMessage(message, address)) {
     return false;
   }
 

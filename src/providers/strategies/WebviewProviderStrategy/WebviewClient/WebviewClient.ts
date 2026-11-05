@@ -45,7 +45,8 @@ export class WebviewClient {
     return getStore();
   }
 
-  private isLoginInitiated = false;
+  // child frames whose login is waiting for the host's signature
+  private readonly pendingLogins = new Set<MessageEventSource>();
   private readonly handleLoginCancelled: () => Promise<void>;
   private readonly allowedOrigins: Set<string>;
 
@@ -91,15 +92,9 @@ export class WebviewClient {
     }
   }
 
-  // Embedded dApps cancel through the trusted-sender path; these are the hosts
-  private getCancelOrigins(): Set<string> {
+  // Embedded dApps cancel through the trusted-sender path; these are the wallets
+  private getWalletOrigins(): Set<string> {
     const origins = new Set<string>();
-
-    const ownOrigin = safeWindow.location?.origin;
-
-    if (ownOrigin) {
-      origins.add(ownOrigin);
-    }
 
     const { walletAddress, iframeWalletAddress } = networkSelector(
       this.store.getState()
@@ -118,6 +113,28 @@ export class WebviewClient {
     });
 
     return origins;
+  }
+
+  // the extension posts from this page; a web wallet from a window this page opened or embeds
+  private isWalletCancel(event: MessageEvent) {
+    try {
+      const source = event.source as Window | null;
+
+      if (!source) {
+        return false;
+      }
+
+      if (source === safeWindow) {
+        return event.origin === safeWindow.location?.origin;
+      }
+
+      const isWalletWindow =
+        source.opener === safeWindow || source.parent === safeWindow;
+
+      return isWalletWindow && this.getWalletOrigins().has(event.origin);
+    } catch {
+      return false;
+    }
   }
 
   private resolveTargetOrigin(event: MessageEvent): string | null {
@@ -143,7 +160,7 @@ export class WebviewClient {
     const isWalletCancelMessage =
       (type === WindowProviderResponseEnums.cancelResponse ||
         type === 'cancelAction') &&
-      this.getCancelOrigins().has(event.origin);
+      this.isWalletCancel(event);
 
     if (!isWalletCancelMessage && !this.isTrustedSender(event)) {
       const isKnownRequest =
@@ -180,7 +197,7 @@ export class WebviewClient {
         break;
       case WindowProviderResponseEnums.cancelResponse: // sent by web-wallet CrossWindow provider
       case 'cancelAction': // sent by Extension provider
-        if (this.isLoginInitiated) {
+        if (this.pendingLogins.size > 0) {
           await this.handleLoginCancelled();
         }
         break;
@@ -214,7 +231,11 @@ export class WebviewClient {
       return;
     }
 
-    this.isLoginInitiated = true;
+    const loginSource = event.source;
+
+    if (loginSource) {
+      this.pendingLogins.add(loginSource);
+    }
 
     try {
       const provider = getAccountProvider();
@@ -237,7 +258,7 @@ export class WebviewClient {
         }
       });
     } catch {
-      if (this.isLoginInitiated) {
+      if (loginSource && this.pendingLogins.has(loginSource)) {
         await this.handleLoginCancelled();
         this.respond(event, {
           type: WindowProviderResponseEnums.cancelResponse,
@@ -245,7 +266,9 @@ export class WebviewClient {
         });
       }
     } finally {
-      this.isLoginInitiated = false;
+      if (loginSource) {
+        this.pendingLogins.delete(loginSource);
+      }
     }
   }
 
@@ -276,7 +299,7 @@ export class WebviewClient {
     }
 
     if (
-      isLoginTokenMessage(message) &&
+      isLoginTokenMessage(message, address) &&
       !isLoginTokenMessageForOrigin({ address, message, origin: event.origin })
     ) {
       this.respond(event, {
@@ -327,7 +350,10 @@ export class WebviewClient {
         Transaction.newFromPlainObject(plainTransactionObject)
       );
 
-      const signedTx = await provider.signTransactions(transactions);
+      // the signing panel shows the embedded dApp as the one asking
+      const signedTx = await provider.signTransactions(transactions, {
+        origin: event.origin
+      });
       this.respond(event, {
         type: WindowProviderResponseEnums.signTransactionsResponse,
         payload: {

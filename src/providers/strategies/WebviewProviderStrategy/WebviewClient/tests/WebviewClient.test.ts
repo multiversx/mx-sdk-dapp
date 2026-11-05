@@ -46,7 +46,11 @@ const createLoginToken = (origin: string) =>
     JSON.stringify({ timestamp: 1677588786 })
   )}`;
 
-type SourceType = { parent?: unknown; postMessage: jest.Mock } | null;
+type SourceType = {
+  parent?: unknown;
+  opener?: unknown;
+  postMessage: jest.Mock;
+} | null;
 
 const createChildSource = (): SourceType => ({
   parent: window,
@@ -335,7 +339,85 @@ describe('WebviewClient', () => {
         createEvent({
           type: WindowProviderResponseEnums.cancelResponse,
           origin: 'https://devnet-wallet.multiversx.com',
-          source: null
+          source: { opener: window, postMessage: jest.fn() }
+        })
+      );
+
+      expect(onLoginCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    const startPendingLogin = async (
+      handleMessage: (event: MessageEvent) => Promise<void>,
+      source = createChildSource()
+    ) => {
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.loginRequest,
+          payload: { token: createLoginToken(CHILD_ORIGIN) },
+          source
+        })
+      );
+    };
+
+    it.each([
+      ['without a source window', null],
+      [
+        'from a window this page did not open',
+        { opener: null, parent: null, postMessage: jest.fn() }
+      ]
+    ])('ignores a wallet cancel %s', async (_, source) => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+      await startPendingLogin(handleMessage);
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderResponseEnums.cancelResponse,
+          origin: 'https://devnet-wallet.multiversx.com',
+          source
+        })
+      );
+
+      expect(onLoginCancelled).not.toHaveBeenCalled();
+    });
+
+    it('handles the extension cancel posted on this page', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+      await startPendingLogin(handleMessage);
+
+      await handleMessage(
+        createEvent({
+          type: 'cancelAction',
+          origin: window.location.origin,
+          source: window as unknown as SourceType
+        })
+      );
+
+      expect(onLoginCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a login pending when another frame finishes its login', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      let finishOtherLogin: (value: unknown) => void = () => null;
+      mockSignMessage
+        .mockImplementationOnce(() => new Promise(() => null))
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishOtherLogin = resolve))
+        );
+
+      await startPendingLogin(handleMessage);
+      const otherLogin = startPendingLogin(handleMessage);
+      await flushPromises();
+      finishOtherLogin({ signature: new Uint8Array(64) });
+      await otherLogin;
+      await flushPromises();
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderResponseEnums.cancelResponse,
+          origin: 'https://devnet-wallet.multiversx.com',
+          source: { opener: window, postMessage: jest.fn() }
         })
       );
 
@@ -492,6 +574,24 @@ describe('WebviewClient', () => {
       );
     });
 
+    it('refuses a login token for another origin whose block hash is not hex', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const token = createLoginToken(OTHER_ORIGIN).replace(
+        BLOCK_HASH,
+        'not-a-block-hash'
+      );
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signMessageRequest,
+          payload: { message: `${testAddress}${token}` }
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignMessage).not.toHaveBeenCalled();
+    });
+
     it('refuses a login request whose token is not a string', async () => {
       const { handleMessage } = createClient([CHILD_ORIGIN]);
 
@@ -527,6 +627,22 @@ describe('WebviewClient', () => {
         }),
         { targetOrigin: CHILD_ORIGIN }
       );
+    });
+
+    it('tells the signing panel which frame asks', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signTransactionsRequest,
+          payload: [createPlainTransaction()]
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledWith(expect.any(Array), {
+        origin: CHILD_ORIGIN
+      });
     });
   });
 

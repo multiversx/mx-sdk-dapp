@@ -124,6 +124,15 @@ describe('getCommonData tests', () => {
       }
     });
   });
+  it('shows the origin that asked for the signature', async () => {
+    const { commonData } = await getCommonData({
+      ...mockData,
+      origin: 'https://child.example.com'
+    });
+
+    expect(commonData.origin).toBe('https://child.example.com');
+  });
+
   it('should work for transactions signed by guardian', async () => {
     // Use MSW to intercept the request to testNetwork.apiAddress
     server.use(

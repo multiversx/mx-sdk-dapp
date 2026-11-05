@@ -110,4 +110,34 @@ describe('isLoginTokenMessageForOrigin', () => {
       })
     ).toBe(false);
   });
+
+  describe('with the signing address', () => {
+    const address =
+      'erd1qyu5wthldzr8wx5c9ucg8kjagg0jfs53s8nr3zpz3hypefsdd8ssycr6th';
+
+    it('treats a message made of the address and four parts as a login token', () => {
+      expect(
+        isLoginTokenMessage(
+          `${address}aHR0cHM.not-a-block-hash.86400.e30`,
+          address
+        )
+      ).toBe(true);
+    });
+
+    it('does not treat a regular message as a login token', () => {
+      expect(
+        isLoginTokenMessage('I agree. To the terms. Of use. Today.', address)
+      ).toBe(false);
+    });
+
+    it('refuses such a message for another origin', () => {
+      expect(
+        isLoginTokenMessageForOrigin({
+          address,
+          message: `${address}aHR0cHM.not-a-block-hash.86400.e30`,
+          origin: 'https://child.example.com'
+        })
+      ).toBe(false);
+    });
+  });
 });

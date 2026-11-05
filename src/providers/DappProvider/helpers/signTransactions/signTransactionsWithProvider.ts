@@ -21,6 +21,8 @@ import { computeNonces } from '../computeNonces/computeNonces';
 
 export type SignTransactionsOptionsType = {
   skipGuardian?: boolean;
+  // origin shown in the signing panel as the one requesting the signature (defaults to this page)
+  origin?: string;
   callback?: (signedTransactions: Transaction[]) => Promise<Transaction[]>;
 };
 
