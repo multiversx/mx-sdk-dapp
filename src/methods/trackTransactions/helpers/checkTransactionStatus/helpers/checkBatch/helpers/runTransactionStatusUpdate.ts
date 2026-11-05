@@ -9,7 +9,10 @@ import {
   getIsTransactionPending
 } from 'store/actions/transactions/transactionStateByStatus';
 import { getState } from 'store/store';
-import { TransactionBatchStatusesEnum } from 'types/enums.types';
+import {
+  TransactionBatchStatusesEnum,
+  TransactionServerStatusesEnum
+} from 'types/enums.types';
 import {
   TrackedTransactionResultType,
   SignedTransactionType
@@ -27,6 +30,8 @@ export interface TransactionStatusTrackerPropsType {
 
 // when each hash was first reported as not found
 const notFoundSince: Record<string, number> = {};
+
+const serverStatuses: string[] = Object.values(TransactionServerStatusesEnum);
 
 interface RunTransactionStatusUpdateType {
   serverTransaction: TrackedTransactionResultType;
@@ -91,9 +96,13 @@ export async function runTransactionStatusUpdate({
   }
 
   try {
+    const isUnknownStatus =
+      Boolean(status) && !serverStatuses.includes(status as string);
+
     const isNotFound =
       (invalidTransaction && !isSequential) ||
-      status === TransactionBatchStatusesEnum.sent;
+      status === TransactionBatchStatusesEnum.sent ||
+      isUnknownStatus;
 
     if (isNotFound) {
       const now = Date.now();

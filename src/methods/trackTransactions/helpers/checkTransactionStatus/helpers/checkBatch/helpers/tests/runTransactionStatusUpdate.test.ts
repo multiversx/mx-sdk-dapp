@@ -177,6 +177,48 @@ describe('runTransactionStatusUpdate tests', () => {
     });
   });
 
+  it.each(['signed', 'something-new'])(
+    'keeps a transaction with the unknown status "%s" pending',
+    async (status) => {
+      (getIsTransactionFailed as jest.Mock).mockReturnValue(false);
+
+      await runTransactionStatusUpdate({
+        serverTransaction: {
+          ...serverTransaction,
+          hash: `unknown-${status}`,
+          status: status as any,
+          hasStatusChanged: true
+        },
+        sessionId
+      });
+
+      expect(updateTransactionAndSessionStatus).not.toHaveBeenCalled();
+      expect(updateTransactionStatus).not.toHaveBeenCalled();
+    }
+  );
+
+  it('times out a transaction that keeps an unknown status', async () => {
+    const transaction = {
+      ...getStuckTransaction('unknown-stuck'),
+      status: 'something-new' as any
+    };
+    await exhaustRetries(transaction);
+    mockSession(['timedOut']);
+
+    await runTransactionStatusUpdate({
+      serverTransaction: transaction,
+      sessionId
+    });
+
+    expect(updateTransactionStatus).toHaveBeenCalledWith({
+      sessionId,
+      transaction: {
+        ...transaction,
+        status: TransactionBatchStatusesEnum.timedOut
+      }
+    });
+  });
+
   it('does not time out a transaction checked often within the time limit', async () => {
     const stuckTransaction = getStuckTransaction('frequent-hash');
 

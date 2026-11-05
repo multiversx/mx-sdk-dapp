@@ -31,4 +31,23 @@ describe('axiosInstance.get', () => {
     );
     expect(response.data).toEqual({ ok: true });
   });
+
+  it('logs a failed request without its headers or query', async () => {
+    const error = Object.assign(new Error('Network Error'), {
+      config: { headers: { Authorization: 'Bearer secret-token' } }
+    });
+    jest.spyOn(axios, 'request').mockRejectedValue(error);
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => null);
+
+    await expect(
+      axiosInstance.get('https://api.example/accounts?token=abc')
+    ).rejects.toBeDefined();
+
+    const logged = JSON.stringify(consoleError.mock.calls);
+    expect(logged).not.toContain('secret-token');
+    expect(logged).not.toContain('token=abc');
+    expect(logged).toContain('https://api.example/accounts');
+  });
 });

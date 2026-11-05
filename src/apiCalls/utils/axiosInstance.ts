@@ -58,7 +58,12 @@ async function customGet<T = any, R = AxiosResponse<T, any>, D = any>(
 
     return getFormattedAxiosResponse(response, config) as unknown as Promise<R>;
   } catch (error) {
-    console.error('Fetch Error:', error);
+    // the error can carry the request config, headers included
+    console.error(
+      'Fetch Error:',
+      error instanceof Error ? error.message : String(error),
+      url.split('?')[0]
+    );
     throw error;
   }
 }

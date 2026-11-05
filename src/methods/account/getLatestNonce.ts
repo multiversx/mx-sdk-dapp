@@ -2,6 +2,7 @@ import {
   accountNonceSelector,
   addressSelector
 } from 'store/selectors/accountSelectors';
+import { chainIdSelector } from 'store/selectors/networkSelectors';
 import { transactionsSliceSelector } from 'store/selectors/transactionsSelector';
 import { getState } from 'store/store';
 import { StoreType } from 'store/store.types';
@@ -31,6 +32,7 @@ const getIsRecentSession = (sessionId: string) =>
 
 const getNextSessionNonce = (state: StoreType, address?: string) => {
   const sessions = Object.entries(transactionsSliceSelector(state));
+  const chainId = chainIdSelector(state);
 
   const highestNonce = sessions.reduce((highest, [sessionId, session]) => {
     const isSessionPending = pendingSessionStatuses.includes(session.status);
@@ -38,7 +40,8 @@ const getNextSessionNonce = (state: StoreType, address?: string) => {
       session.status === TransactionBatchStatusesEnum.timedOut;
 
     return (session.transactions ?? []).reduce((sessionHighest, tx) => {
-      if (tx.sender !== address) {
+      // nonces of another chain say nothing about this one
+      if (tx.sender !== address || (chainId && tx.chainID !== chainId)) {
         return sessionHighest;
       }
 

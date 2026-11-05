@@ -2,6 +2,7 @@ import {
   accountNonceSelector,
   addressSelector
 } from 'store/selectors/accountSelectors';
+import { chainIdSelector } from 'store/selectors/networkSelectors';
 import { transactionsSliceSelector } from 'store/selectors/transactionsSelector';
 import { getState } from 'store/store';
 import { AccountType } from 'types/account.types';
@@ -14,6 +15,7 @@ import { getLatestNonce, getReconciledNonce } from '../getLatestNonce';
 jest.mock('store/store');
 jest.mock('store/selectors/accountSelectors');
 jest.mock('store/selectors/transactionsSelector');
+jest.mock('store/selectors/networkSelectors');
 
 const sender = 'erd1address';
 const otherSender = 'erd1other';
@@ -22,6 +24,24 @@ describe('getLatestNonce', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (addressSelector as jest.Mock).mockReturnValue(sender);
+    (chainIdSelector as jest.Mock).mockReturnValue('');
+  });
+
+  it('ignores transactions made on another chain', () => {
+    (getState as jest.Mock).mockReturnValue({});
+    (accountNonceSelector as jest.Mock).mockReturnValue(5);
+    (chainIdSelector as jest.Mock).mockReturnValue('D');
+    (transactionsSliceSelector as jest.Mock).mockReturnValue({
+      [Date.now()]: {
+        status: 'sent',
+        transactions: [
+          { sender, nonce: 40, status: 'pending', chainID: '1' },
+          { sender, nonce: 7, status: 'pending', chainID: 'D' }
+        ]
+      }
+    });
+
+    expect(getLatestNonce(null)).toBe(8);
   });
 
   it('should return the current account nonce if apiAccount is null', () => {
