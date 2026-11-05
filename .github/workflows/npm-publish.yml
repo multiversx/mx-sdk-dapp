@@ -23,12 +23,13 @@ jobs:
           sudo chown -R $USER:$USER ${{ github.workspace }}
           sudo chmod -R 755 ${{ github.workspace }}
         continue-on-error: true
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.ref }}
           clean: true
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
@@ -56,28 +57,6 @@ jobs:
             echo "is-prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: ${{ steps.package.outputs.is-prerelease == 'false' }}
-        run: |
-          RELEASE_TAG=v${{ steps.package.outputs.version }}
-          echo "Creating release for version: $RELEASE_TAG"
-
-          changelog_content=$(awk "/^## \[\[?${RELEASE_TAG#v}[^\]]*\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md)
-
-          cat > release_notes.md << EOF
-          ## What's Changed
-
-          $changelog_content
-          EOF
-
-          # Create the release
-          gh release create "$RELEASE_TAG" \
-            --target=$GITHUB_SHA \
-            --title="$RELEASE_TAG" \
-            --notes-file release_notes.md
-
       - name: Publish to npmjs next version
         env:
           NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
@@ -89,3 +68,30 @@ jobs:
           NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
         if: ${{ steps.package.outputs.is-prerelease == 'false' }}
         run: npm publish --provenance
+
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.package.outputs.version }}
+        if: ${{ steps.package.outputs.is-prerelease == 'false' }}
+        run: |
+          RELEASE_TAG="v$VERSION"
+          echo "Creating release for version: $RELEASE_TAG"
+
+          changelog_content=$(awk -v version="$VERSION" '
+            index($0, "## [[" version "]") == 1 || index($0, "## [" version "]") == 1 { flag=1; next }
+            /^## \[/ { flag=0 }
+            flag
+          ' CHANGELOG.md)
+
+          cat > release_notes.md << EOF
+          ## What's Changed
+
+          $changelog_content
+          EOF
+
+          # Create the release
+          gh release create "$RELEASE_TAG" \
+            --target="$GITHUB_SHA" \
+            --title="$RELEASE_TAG" \
+            --notes-file release_notes.md

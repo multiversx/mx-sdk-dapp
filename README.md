@@ -145,6 +145,25 @@ const config = {
 | `enforceSessionExpiry`       | `false` | Schedules expiry for every login type, not only nativeAuth ones.                                                                                                                                         |
 | `validateNetworkUrls`        | `false` | Requires network urls to be `https` (`websocketUrl` may also use `wss`). `walletAddress` and `iframeWalletAddress` must be on `multiversx.com` unless you also set `unsafeAllowCustomWalletHosts: true`. |
 
+#### Embedded dApps
+
+If your dApp is opened inside a host page's iframe (e.g. a hub), list the host origins so the webview handshake is only sent to and accepted from them:
+
+```ts
+const config = {
+  dAppConfig: {
+    environment: EnvironmentsEnum.mainnet,
+    providers: {
+      settings: {
+        webviewParentOrigins: ['https://xportal.com']
+      }
+    }
+  }
+};
+```
+
+When it is not set, any parent origin can complete the handshake.
+
 ### 2. Provider interaction
 
 Once your dApp has loaded, the first user action is logging in with a chosen provider. There are two ways to perform a login: using the `UnlockPanelManager` and programmatic login using the `ProviderFactory`.
@@ -201,6 +220,8 @@ import { LogoutManager } from '@multiversx/sdk-dapp/out/managers/LogoutManager/L
 ```
 
 If you want to perform some actions as soon as the user has logged in, you will need to call `ProviderFactory.create` inside a handler accepting arguments.
+
+The handler is recognised by the parameters it declares. If its parameter has a default value or is a rest parameter, also pass `handlesLogin: true`.
 
 ```typescript
 export const AdvancedConnectButton = () => {

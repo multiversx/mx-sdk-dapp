@@ -1,6 +1,6 @@
 {
   "name": "@multiversx/sdk-dapp",
-  "version": "5.8.0-alpha.1",
+  "version": "5.8.0-alpha.2",
   "packageManager": "pnpm@11.11.0",
   "engines": {
     "node": ">=20"
