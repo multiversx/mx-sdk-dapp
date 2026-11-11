@@ -42,3 +42,40 @@ describe.each(strategies)('%s signTransactions options', (_, create) => {
     });
   });
 });
+
+const panelStrategies = [
+  ['extension', () => new ExtensionProviderStrategy()],
+  ['cross-window', () => new CrossWindowProviderStrategy()]
+] as const;
+
+describe.each(panelStrategies)(
+  '%s signTransactions skipSigningUi',
+  (_, create) => {
+    it('passes skipSigningUi to the pending panel state', async () => {
+      const strategy = create();
+      const options = { skipSigningUi: true };
+
+      (strategy as any).provider = {
+        signTransactions: jest.fn().mockResolvedValue([]),
+        getAccount: () => ({ address: '' })
+      };
+      const initSignState = jest
+        .spyOn(strategy as any, 'initSignState')
+        .mockResolvedValue({ manager: null, onClose: jest.fn() });
+
+      await strategy.signTransactions([] as Transaction[], options);
+
+      expect(initSignState).toHaveBeenCalledWith(options);
+    });
+
+    it('opens no pending panel when skipSigningUi is set', async () => {
+      const strategy = create();
+
+      const { manager } = await (strategy as any).initSignState({
+        skipSigningUi: true
+      });
+
+      expect(manager).toBeNull();
+    });
+  }
+);

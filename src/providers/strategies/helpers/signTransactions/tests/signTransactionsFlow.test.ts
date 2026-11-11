@@ -85,6 +85,32 @@ describe('signTransactions flow', () => {
     expect(handleSign).not.toHaveBeenCalled();
   });
 
+  describe('with skipSigningUi for one call', () => {
+    beforeEach(() => {
+      // the panel stays enabled globally
+      (providerSettingsSelector as jest.Mock).mockReturnValue(null);
+    });
+
+    it('signs without opening the panel', async () => {
+      const openUI = jest.spyOn(
+        SignTransactionsStateManager.getInstance(),
+        'openUI'
+      );
+      const transaction = createMultiTransfer();
+
+      const signed = await signTransactions({
+        transactions: [transaction],
+        handleSign,
+        guardTransactions,
+        options: { skipSigningUi: true }
+      });
+
+      expect(openUI).not.toHaveBeenCalled();
+      expect(handleSign).toHaveBeenCalledTimes(1);
+      expect(signed).toEqual([transaction]);
+    });
+  });
+
   describe('with the signing panel disabled', () => {
     beforeEach(() => {
       (providerSettingsSelector as jest.Mock).mockReturnValue({

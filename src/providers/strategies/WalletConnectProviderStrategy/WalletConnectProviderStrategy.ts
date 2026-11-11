@@ -295,7 +295,7 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { manager, onClose } = await this.initSignState();
+    const { manager, onClose } = await this.initSignState(options);
 
     this.cancelActionAbortController = new AbortController();
     const signal = this.cancelActionAbortController.signal;

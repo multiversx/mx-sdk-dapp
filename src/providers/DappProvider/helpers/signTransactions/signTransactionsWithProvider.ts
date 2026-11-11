@@ -23,6 +23,12 @@ export type SignTransactionsOptionsType = {
   skipGuardian?: boolean;
   // origin shown in the signing panel as the one requesting the signature (defaults to this page)
   origin?: string;
+  /**
+   * Signs without the signing panel, for this call only. Use it instead of
+   * toggling `setIsSigningUiEnabled(false)`, which also hides the panel for
+   * any other signing that starts meanwhile.
+   */
+  skipSigningUi?: boolean;
   callback?: (signedTransactions: Transaction[]) => Promise<Transaction[]>;
 };
 

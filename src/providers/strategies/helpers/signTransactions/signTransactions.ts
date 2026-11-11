@@ -42,7 +42,11 @@ export async function signTransactions({
   const network = networkSelector(getState());
   const providerConfig = providerSettingsSelector(getState());
 
-  if (providerConfig?.isSigningUiEnabled === false) {
+  const isSigningUiSkipped =
+    options?.skipSigningUi === true ||
+    providerConfig?.isSigningUiEnabled === false;
+
+  if (isSigningUiSkipped) {
     // Mark signing as in progress so idle state manager doesn't interfere
     setIsSidePanelOpen(true);
 

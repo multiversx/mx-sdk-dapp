@@ -86,7 +86,7 @@ export class CrossWindowProviderStrategy extends BaseProviderStrategy {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { onClose, manager } = await this.initSignState();
+    const { onClose, manager } = await this.initSignState(options);
 
     try {
       const signedTransactions: Transaction[] =

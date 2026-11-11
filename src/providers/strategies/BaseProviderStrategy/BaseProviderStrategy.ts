@@ -155,11 +155,14 @@ export abstract class BaseProviderStrategy<
   //   throw new Error('Method not implemented.');
   // }
 
-  protected async initSignState() {
+  protected async initSignState(options?: { skipSigningUi?: boolean }) {
     const providerConfig = providerSettingsSelector(getState());
 
     // If UI is disabled, return null values to skip UI operations
-    if (providerConfig?.isSigningUiEnabled === false) {
+    if (
+      options?.skipSigningUi === true ||
+      providerConfig?.isSigningUiEnabled === false
+    ) {
       return {
         onClose: async () => ({}),
         manager: null

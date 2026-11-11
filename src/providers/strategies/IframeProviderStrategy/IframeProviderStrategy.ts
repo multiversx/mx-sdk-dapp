@@ -91,7 +91,7 @@ export class IframeProviderStrategy extends BaseProviderStrategy {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { manager, onClose } = await this.initSignState();
+    const { manager, onClose } = await this.initSignState(options);
 
     try {
       const signedTransactions = await signTransactions({
