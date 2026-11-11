@@ -12,6 +12,7 @@ import { WalletConnectProviderStrategy } from '../WalletConnectProviderStrategy'
 const mockWalletConnectProvider = {
   init: jest.fn(),
   isInitialized: jest.fn(),
+  isConnected: jest.fn(),
   connect: jest.fn(),
   login: jest.fn(),
   logout: jest.fn(),
@@ -19,7 +20,8 @@ const mockWalletConnectProvider = {
   setAccount: jest.fn(),
   signTransactions: jest.fn(),
   signMessage: jest.fn(),
-  sendCustomRequest: jest.fn()
+  sendCustomRequest: jest.fn(),
+  destroy: jest.fn()
 };
 
 jest.mock('utils/walletconnect/__sdkWalletconnectProvider', () => {
@@ -183,6 +185,7 @@ describe('WalletConnectProviderStrategy', () => {
     );
 
     mockWalletConnectProvider.isInitialized.mockReturnValue(false);
+    mockWalletConnectProvider.isConnected.mockReturnValue(true);
     mockWalletConnectProvider.init.mockResolvedValue(undefined);
     mockWalletConnectProvider.connect.mockResolvedValue({
       uri: 'wc://uri',
@@ -291,6 +294,41 @@ describe('WalletConnectProviderStrategy', () => {
 
     expect(secondInit).toBe(true);
     expect(mockWalletConnectProvider.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one initialization between overlapping init calls', async () => {
+    const strategy = createStrategy();
+
+    const results = await Promise.all([strategy.init(), strategy.init()]);
+
+    expect(results).toEqual([true, true]);
+    expect(MockWalletConnectV2Provider).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.init).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys the provider it replaces', async () => {
+    const strategy = createStrategy();
+    const previousProvider = {
+      ...mockWalletConnectProvider,
+      destroy: jest.fn()
+    };
+    (strategy as any).provider = previousProvider;
+
+    await strategy.init();
+
+    expect(previousProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.destroy).not.toHaveBeenCalled();
+  });
+
+  it('destroys the provider when the login is cancelled', async () => {
+    const strategy = createStrategy();
+    await strategy.init();
+
+    strategy.cancelLogin();
+
+    expect(mockWalletConnectProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(() => strategy.isInitialized()).toThrow();
   });
 
   it('performs login using stored approval and closes manager', async () => {
@@ -425,6 +463,19 @@ describe('WalletConnectProviderStrategy', () => {
     abortSpy.mockRestore();
   });
 
+  it('cancelAction skips the custom request when there is no session', async () => {
+    const strategy = createStrategy();
+    (strategy as any).provider = mockWalletConnectProvider;
+    mockWalletConnectProvider.isConnected.mockReturnValue(false);
+    const controller = new AbortController();
+    (strategy as any).cancelActionAbortController = controller;
+
+    await strategy.cancelAction();
+
+    expect(mockWalletConnectProvider.sendCustomRequest).not.toHaveBeenCalled();
+    expect(controller.signal.aborted).toBe(true);
+  });
+
   it('logs errors when sendCustomRequest fails', async () => {
     const strategy = createStrategy();
     (strategy as any).provider = mockWalletConnectProvider;
@@ -508,6 +559,13 @@ describe('WalletConnectProviderStrategy', () => {
     await new Promise(process.nextTick);
 
     expect(mockWalletConnectProvider.logout).toHaveBeenCalled();
+    // destroyed only after the late session was logged out
+    expect(mockWalletConnectProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(
+      mockWalletConnectProvider.logout.mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      mockWalletConnectProvider.destroy.mock.invocationCallOrder[0]
+    );
   });
 
   it('gives up after a bounded number of attempts', async () => {

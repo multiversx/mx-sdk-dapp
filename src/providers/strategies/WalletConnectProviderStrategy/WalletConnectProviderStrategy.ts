@@ -43,6 +43,9 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
   private readonly config: WalletConnectProviderStrategyConfigType;
   private methods: string[] = [];
   private _approval: (() => Promise<SessionTypes.Struct>) | null = null;
+  private initPromise: Promise<boolean> | null = null;
+  private isLoginPending = false;
+  private shouldDestroyAfterLogin = false;
   protected cancelActionAbortController: AbortController | null = null;
 
   constructor(config: WalletConnectProviderStrategyConfigType) {
@@ -50,20 +53,45 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
     this.config = config;
     this._login = (options?: LoginOptionsTypes) =>
       this.loginWithApproval({ token: options?.token });
-  }
 
-  async init(): Promise<boolean> {
-    try {
-      if (this.provider?.isInitialized()) {
-        return true;
+    // A cancelled login discards this strategy (see ProviderFactory.destroy),
+    // so detach its provider from the shared WalletConnect client.
+    // A pending login keeps the provider until it settles, so a late session can still be logged out.
+    const cancelBaseLogin = this.cancelLogin;
+    this.cancelLogin = () => {
+      cancelBaseLogin();
+
+      if (this.isLoginPending) {
+        this.shouldDestroyAfterLogin = true;
+        return;
       }
 
-      await this.initializeProvider();
-    } catch {
-      return false;
+      this.destroyProvider();
+    };
+  }
+
+  init(): Promise<boolean> {
+    if (this.provider?.isInitialized()) {
+      return Promise.resolve(true);
     }
 
-    return true;
+    // Overlapping calls share one initialization
+    if (!this.initPromise) {
+      this.initPromise = this.initializeProvider()
+        .then(() => true)
+        .catch(() => false)
+        .finally(() => {
+          this.initPromise = null;
+        });
+    }
+
+    return this.initPromise;
+  }
+
+  private destroyProvider() {
+    this.provider?.destroy();
+    this.provider = null;
+    this._approval = null;
   }
 
   logout(): Promise<boolean> {
@@ -107,6 +135,11 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
 
     const { walletConnectProvider, dappMethods: dAppMethods } =
       await this.createWalletConnectProvider(this.config);
+
+    // Stop the replaced provider from handling events of the shared client
+    if (this.provider && this.provider !== walletConnectProvider) {
+      this.provider.destroy();
+    }
 
     this.provider = walletConnectProvider;
     this.methods = dAppMethods;
@@ -247,6 +280,24 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
   protected override loginOperation = async (
     options?: LoginOptionsTypes
   ): Promise<LoginResultType> => {
+    this.isLoginPending = true;
+
+    try {
+      return await this.runLoginAttempts(options);
+    } finally {
+      this.isLoginPending = false;
+
+      // cancelLogin() waited for this login to settle (and log out a late session)
+      if (this.shouldDestroyAfterLogin) {
+        this.shouldDestroyAfterLogin = false;
+        this.destroyProvider();
+      }
+    }
+  };
+
+  private readonly runLoginAttempts = async (
+    options?: LoginOptionsTypes
+  ): Promise<LoginResultType> => {
     if (!this.provider) {
       throw new Error(
         'Provider is not initialized. Call createProvider first.'
@@ -325,10 +376,14 @@ export class WalletConnectProviderStrategy extends BaseProviderStrategy {
   };
 
   cancelAction = async () => {
-    this.sendCustomRequest({
-      method: WalletConnectOptionalMethodsEnum.CANCEL_ACTION,
-      action: OptionalOperation.CANCEL_ACTION
-    });
+    // Without a session there is nothing to cancel on the phone,
+    // and the provider would treat the request as a logout (onClientLogout)
+    if (this.provider?.isConnected()) {
+      this.sendCustomRequest({
+        method: WalletConnectOptionalMethodsEnum.CANCEL_ACTION,
+        action: OptionalOperation.CANCEL_ACTION
+      });
+    }
 
     this.cancelActionAbortController?.abort();
   };

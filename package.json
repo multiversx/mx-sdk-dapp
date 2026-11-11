@@ -45,10 +45,10 @@
   "dependencies": {
     "@lifeomic/axios-fetch": "3.1.0",
     "@multiversx/sdk-extension-provider": "5.2.0-alpha.0",
-    "@multiversx/sdk-hw-provider": "8.2.0",
+    "@multiversx/sdk-hw-provider": "8.3.0",
     "@multiversx/sdk-native-auth-client": "2.0.1",
-    "@multiversx/sdk-wallet-connect-provider": "6.1.5",
-    "@multiversx/sdk-web-wallet-cross-window-provider": "3.2.2",
+    "@multiversx/sdk-wallet-connect-provider": "6.2.0",
+    "@multiversx/sdk-web-wallet-cross-window-provider": "3.3.0",
     "@multiversx/sdk-web-wallet-iframe-provider": "4.0.1",
     "@multiversx/sdk-webview-provider": "3.3.0-alpha.0",
     "immer": "10.1.1",
@@ -63,7 +63,7 @@
     "zustand": "4.4.7"
   },
   "peerDependencies": {
-    "@multiversx/sdk-core": "^14.x || ^15.x",
+    "@multiversx/sdk-core": "^14.x || ^15.x || ^16.x",
     "@multiversx/sdk-dapp-utils": "^3.x",
     "axios": ">=1.15.0",
     "bignumber.js": "^9.x",
