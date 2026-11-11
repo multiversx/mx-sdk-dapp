@@ -1,10 +1,6 @@
 name: Publish sdk-dapp
 
 on:
-  push:
-    branches: [main]
-  repository_dispatch:
-    types: publish-npm
   workflow_dispatch:
 
 permissions:
@@ -33,6 +29,8 @@ jobs:
         with:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
       - name: Setup pnpm
         run: corepack enable && corepack prepare --activate
 
@@ -58,16 +56,12 @@ jobs:
           fi
 
       - name: Publish to npmjs next version
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
         if: ${{ steps.package.outputs.is-prerelease == 'true'}}
-        run: npm publish --provenance --tag next
+        run: npm publish --tag next
 
       - name: Publish to npmjs
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
         if: ${{ steps.package.outputs.is-prerelease == 'false' }}
-        run: npm publish --provenance
+        run: npm publish
 
       - name: Create GitHub Release
         env:

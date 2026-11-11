@@ -1,11 +1,24 @@
+import { getWindowLocation } from 'utils/window/getWindowLocation';
 import { checkIsValidSender } from '../checkIsValidSender';
+
+jest.mock('utils/window/getWindowLocation');
+
+const mockGetWindowLocation = getWindowLocation as jest.MockedFunction<
+  typeof getWindowLocation
+>;
+
+const setOrigin = (origin: string) =>
+  mockGetWindowLocation.mockReturnValue({
+    origin,
+    pathname: '',
+    hash: '',
+    href: '',
+    search: ''
+  });
 
 describe('checkIsValidSender tests', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'location', {
-      value: { origin: 'https://test.com' },
-      writable: true
-    });
+    setOrigin('https://test.com');
   });
 
   afterAll(() => {
@@ -69,12 +82,6 @@ describe('checkIsValidSender tests', () => {
     const otherAddress =
       'erd1axhx4kenjlae6sknq7zjg2g4fvzavv979r2fg425p62wkl84avtqsf7vvv';
 
-    const setOrigin = (origin: string) =>
-      Object.defineProperty(window, 'location', {
-        value: { origin },
-        writable: true
-      });
-
     test.each([
       'https://wallet.multiversx.com',
       'https://devnet-wallet.multiversx.com',
@@ -103,10 +110,7 @@ describe('checkIsValidSender tests', () => {
     };
 
     test('should return true if origin ends with wallet.multiversx.com', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(
@@ -117,10 +121,7 @@ describe('checkIsValidSender tests', () => {
     });
 
     test('should return true if originWhiteList is exactly multiversx.com', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(
@@ -131,10 +132,7 @@ describe('checkIsValidSender tests', () => {
     });
 
     test('should return true if originWhiteList ends with multiversx.com with subdomain', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(

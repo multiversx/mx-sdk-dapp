@@ -3,28 +3,27 @@ import { isWindowAvailable } from '../isWindowAvailable';
 
 jest.mock('../isWindowAvailable');
 
+// jsdom does not allow replacing `window` or `window.top`, so the tests
+// change `window.self` to make it differ from (or match) `window.top`
 describe('getIsInIframe', () => {
-  let windowSpy: jest.SpyInstance;
+  let selfSpy: jest.SpyInstance;
 
   const mockIsWindowAvailable = isWindowAvailable as jest.MockedFunction<
     typeof isWindowAvailable
   >;
 
   beforeEach(() => {
-    windowSpy = jest.spyOn(window, 'window', 'get');
+    selfSpy = jest.spyOn(window, 'self', 'get');
     jest.clearAllMocks();
     mockIsWindowAvailable.mockReturnValue(true);
   });
 
   afterEach(() => {
-    windowSpy.mockRestore();
+    selfSpy.mockRestore();
   });
 
   it('returns true when the window is framed', () => {
-    windowSpy.mockImplementation(() => ({
-      self: {},
-      top: { different: true }
-    }));
+    selfSpy.mockImplementation(() => ({}) as Window & typeof globalThis);
 
     expect(getIsInIframe()).toBe(true);
   });
@@ -34,20 +33,13 @@ describe('getIsInIframe', () => {
       value: '',
       configurable: true
     });
-    windowSpy.mockImplementation(() => ({
-      self: {},
-      top: { different: true },
-      document
-    }));
+    selfSpy.mockImplementation(() => ({}) as Window & typeof globalThis);
 
     expect(getIsInIframe()).toBe(true);
   });
 
   it('returns false when the window is not framed', () => {
-    const mockWindow = { self: {}, top: {} };
-    mockWindow.self = mockWindow;
-    mockWindow.top = mockWindow;
-    windowSpy.mockImplementation(() => mockWindow);
+    selfSpy.mockImplementation(() => window.top as Window & typeof globalThis);
 
     expect(getIsInIframe()).toBe(false);
   });
@@ -58,13 +50,10 @@ describe('getIsInIframe', () => {
     expect(getIsInIframe()).toBe(false);
   });
 
-  it('returns true when the top window cannot be read', () => {
-    windowSpy.mockImplementation(() => ({
-      self: {},
-      get top() {
-        throw new Error('Security Error');
-      }
-    }));
+  it('returns true when the frame windows cannot be read', () => {
+    selfSpy.mockImplementation(() => {
+      throw new Error('Security Error');
+    });
 
     expect(getIsInIframe()).toBe(true);
   });
