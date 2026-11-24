@@ -331,4 +331,186 @@ describe('signTransactions flow', () => {
       ]);
     });
   });
+
+  describe('with overlapping signings', () => {
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    const createTransfer = (nonce: bigint) =>
+      new Transaction({
+        nonce,
+        value: 1n,
+        sender: self,
+        receiver: destination,
+        gasLimit: 50_000n,
+        gasPrice: 1_000_000_000n,
+        chainID: 'D'
+      });
+
+    const getScreenNonce = ({
+      allTransactions,
+      currentScreenIndex
+    }: Parameters<typeof getCommonData>[0]) =>
+      Number(allTransactions[currentScreenIndex].transaction.nonce);
+
+    beforeEach(() => {
+      (providerSettingsSelector as jest.Mock).mockReturnValue(null);
+    });
+
+    it('signs the transaction on screen and settles every signing', async () => {
+      const manager = SignTransactionsStateManager.getInstance();
+      const shownNonces: number[] = [];
+      const setScreenCommonData = jest
+        .spyOn(manager, 'setScreenCommonData')
+        .mockImplementation((commonData) => {
+          shownNonces.push(Number(commonData.data));
+        });
+
+      // the first signing loads its screen slower than the second one
+      (getCommonData as jest.Mock).mockImplementation(async (props) => {
+        const nonce = getScreenNonce(props);
+        await new Promise((resolve) =>
+          setTimeout(resolve, nonce === 10 ? 5 : 0)
+        );
+
+        return {
+          commonData: {
+            needsSigning: true,
+            transactionsCount: 1,
+            data: String(nonce)
+          }
+        };
+      });
+
+      const confirm = () =>
+        manager
+          .getEventHandlers(SignEventsEnum.CONFIRM)
+          .forEach((handler) => handler());
+
+      const first = signTransactions({
+        transactions: [createTransfer(10n)],
+        handleSign,
+        guardTransactions
+      });
+      const second = signTransactions({
+        transactions: [createTransfer(20n)],
+        handleSign,
+        guardTransactions
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(shownNonces).toEqual([10]);
+
+      confirm();
+      const [firstSigned] = await first;
+
+      expect(firstSigned.nonce).toBe(10n);
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(shownNonces).toEqual([10, 20]);
+
+      confirm();
+      const [secondSigned] = await second;
+
+      expect(secondSigned.nonce).toBe(20n);
+      expect(
+        handleSign.mock.calls.map(([[transaction]]) => transaction.nonce)
+      ).toEqual([10n, 20n]);
+
+      setScreenCommonData.mockRestore();
+    });
+
+    it('starts the next signing after the previous one is cancelled', async () => {
+      const manager = SignTransactionsStateManager.getInstance();
+      (getCommonData as jest.Mock).mockResolvedValue({
+        commonData: { needsSigning: true, transactionsCount: 1 }
+      });
+
+      const first = signTransactions({
+        transactions: [createTransfer(10n)],
+        handleSign,
+        guardTransactions
+      });
+      const second = signTransactions({
+        transactions: [createTransfer(20n)],
+        handleSign,
+        guardTransactions
+      });
+
+      await flush();
+      manager
+        .getEventHandlers(SignEventsEnum.CLOSE)
+        .forEach((handler) => handler());
+
+      await expect(first).rejects.toThrow(
+        'Transaction signing cancelled by user'
+      );
+
+      await flush();
+      manager
+        .getEventHandlers(SignEventsEnum.CONFIRM)
+        .forEach((handler) => handler());
+
+      const [signed] = await second;
+
+      expect(signed.nonce).toBe(20n);
+    });
+
+    it('ignores a screen that finishes loading after the user moved on', async () => {
+      const manager = SignTransactionsStateManager.getInstance();
+      const shownNonces: number[] = [];
+      const setScreenCommonData = jest
+        .spyOn(manager, 'setScreenCommonData')
+        .mockImplementation((commonData) => {
+          shownNonces.push(Number(commonData.data));
+        });
+      const transactionsCount = jest
+        .spyOn(manager, 'transactionsCount', 'get')
+        .mockReturnValue(2);
+
+      let releaseSecondScreen: () => void = () => {};
+
+      (getCommonData as jest.Mock).mockImplementation(async (props) => {
+        const nonce = getScreenNonce(props);
+
+        if (nonce === 11 && shownNonces.length === 1) {
+          await new Promise<void>((resolve) => (releaseSecondScreen = resolve));
+        }
+
+        return {
+          commonData: {
+            needsSigning: true,
+            transactionsCount: 2,
+            data: String(nonce)
+          }
+        };
+      });
+
+      const send = (event: SignEventsEnum) =>
+        manager.getEventHandlers(event).forEach((handler) => handler());
+
+      const signPromise = signTransactions({
+        transactions: [createTransfer(10n), createTransfer(11n)],
+        handleSign,
+        guardTransactions
+      });
+
+      await flush();
+      send(SignEventsEnum.NEXT);
+      await flush();
+      send(SignEventsEnum.BACK);
+      await flush();
+      releaseSecondScreen();
+      await flush();
+
+      expect(shownNonces).toEqual([10, 10]);
+
+      send(SignEventsEnum.CLOSE);
+      await expect(signPromise).rejects.toThrow();
+
+      setScreenCommonData.mockRestore();
+      transactionsCount.mockRestore();
+    });
+  });
 });

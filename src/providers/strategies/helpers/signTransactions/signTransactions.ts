@@ -27,6 +27,15 @@ type SignTransactionsParamsType = {
   options?: SignTransactionsOptionsType;
 };
 
+// the signing panel is shared, so its sessions run one after another
+let panelSession: Promise<unknown> = Promise.resolve();
+
+const runInPanelSession = <T>(session: () => Promise<T>): Promise<T> => {
+  const result = panelSession.then(session, session);
+  panelSession = result.catch(() => undefined);
+  return result;
+};
+
 export async function signTransactions({
   transactions = [],
   handleSign,
@@ -37,9 +46,6 @@ export async function signTransactions({
     return [];
   }
 
-  const { address, shard, username } = getAccount();
-  const signerAddress = signerAddressSelector(getState());
-  const network = networkSelector(getState());
   const providerConfig = providerSettingsSelector(getState());
 
   const isSigningUiSkipped =
@@ -71,6 +77,21 @@ export async function signTransactions({
     }
   }
 
+  return runInPanelSession(() =>
+    signWithPanel({ transactions, handleSign, guardTransactions, options })
+  );
+}
+
+async function signWithPanel({
+  transactions,
+  handleSign,
+  guardTransactions,
+  options
+}: Required<Omit<SignTransactionsParamsType, 'options'>> &
+  Pick<SignTransactionsParamsType, 'options'>): Promise<Transaction[]> {
+  const { address, shard, username } = getAccount();
+  const signerAddress = signerAddressSelector(getState());
+  const network = networkSelector(getState());
   const egldLabel = getEgldLabel();
 
   const { allTransactions, parsedTransactionsByDataField } =
@@ -85,6 +106,7 @@ export async function signTransactions({
     const signedTransactions: Transaction[] = [];
     let price: number | undefined;
     let currentScreenIndex = 0;
+    let screenRequest = 0;
     let isSettled = false;
     // the panel can send events while the provider is still signing
     let isSigning = false;
@@ -120,11 +142,18 @@ export async function signTransactions({
     };
 
     const updateScreen = async () => {
+      const request = ++screenRequest;
+
       try {
         manager.updateIsLoading(true);
 
         const { commonData, tokenTransaction, fungibleTransaction } =
           await getScreenCommonData();
+
+        // a later screen change or the end of the session replaced this request
+        if (request !== screenRequest || isSettled) {
+          return;
+        }
 
         if (tokenTransaction) {
           manager.updateTokenTransaction(tokenTransaction);
@@ -137,7 +166,7 @@ export async function signTransactions({
           );
         }
 
-        manager.updateCommonData(commonData);
+        manager.setScreenCommonData(commonData);
       } catch (error) {
         console.error(
           `Error fetching common data for transaction at index ${currentScreenIndex}:`,
@@ -146,7 +175,9 @@ export async function signTransactions({
 
         throw error;
       } finally {
-        manager.updateIsLoading(false);
+        if (request === screenRequest && !isSettled) {
+          manager.updateIsLoading(false);
+        }
       }
     };
 

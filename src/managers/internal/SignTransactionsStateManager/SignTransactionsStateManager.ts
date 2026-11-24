@@ -126,6 +126,17 @@ export class SignTransactionsStateManager extends SidePanelBaseManager<
     this.notifyDataUpdate();
   }
 
+  // replaces the data of the previous screen instead of merging into it
+  public setScreenCommonData(
+    commonData: ISignTransactionsPanelCommonData
+  ): void {
+    this.data.commonData = {
+      ...this.initialData.commonData,
+      ...commonData
+    };
+    this.notifyDataUpdate();
+  }
+
   public updateIsLoading(newState: boolean) {
     this.data.isLoading = newState;
 

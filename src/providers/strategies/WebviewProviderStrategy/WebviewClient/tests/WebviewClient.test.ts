@@ -644,6 +644,71 @@ describe('WebviewClient', () => {
         origin: CHILD_ORIGIN
       });
     });
+
+    it('handles one request at a time', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const releases: Array<() => void> = [];
+      mockSignTransactions.mockImplementation(
+        (transactions: Transaction[]) =>
+          new Promise((resolve) => releases.push(() => resolve(transactions)))
+      );
+
+      const signTransactionsEvent = () =>
+        createEvent({
+          type: WindowProviderRequestEnums.signTransactionsRequest,
+          payload: [createPlainTransaction()]
+        });
+
+      const first = signTransactionsEvent();
+      await handleMessage(first);
+      await handleMessage(signTransactionsEvent());
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signMessageRequest,
+          payload: { message: 'Hello world' }
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledTimes(1);
+      expect(mockSignMessage).not.toHaveBeenCalled();
+
+      releases[0]();
+      await flushPromises();
+
+      expect(
+        (first.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: WindowProviderResponseEnums.signTransactionsResponse
+        }),
+        { targetOrigin: CHILD_ORIGIN }
+      );
+      expect(mockSignTransactions).toHaveBeenCalledTimes(2);
+      expect(mockSignMessage).not.toHaveBeenCalled();
+
+      releases[1]();
+      await flushPromises();
+
+      expect(mockSignMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles the next request after a failed one', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      mockSignTransactions.mockRejectedValueOnce(new Error('rejected'));
+
+      for (let i = 0; i < 2; i++) {
+        await handleMessage(
+          createEvent({
+            type: WindowProviderRequestEnums.signTransactionsRequest,
+            payload: [createPlainTransaction()]
+          })
+        );
+      }
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('signing failures', () => {
