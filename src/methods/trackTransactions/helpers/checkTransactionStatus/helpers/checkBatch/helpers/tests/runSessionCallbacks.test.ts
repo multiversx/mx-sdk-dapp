@@ -110,12 +110,10 @@ describe('runSessionCallbacks tests', () => {
   it('keeps callbacks set on the manager when initApp registers its own again', async () => {
     // the callback maps are module state, so start from empty ones
     await jest.isolateModulesAsync(async () => {
-      const callbacks = await import(
-        'managers/TransactionManager/helpers/sessionCallbacks'
-      );
-      const { runSessionCallbacks: run } = await import(
-        '../runSessionCallbacks'
-      );
+      const callbacks =
+        await import('managers/TransactionManager/helpers/sessionCallbacks');
+      const { runSessionCallbacks: run } =
+        await import('../runSessionCallbacks');
       const managerOnSuccess = jest.fn().mockResolvedValue(undefined);
       const initAppOnSuccess = jest.fn().mockResolvedValue(undefined);
       const initAppOnFail = jest.fn().mockResolvedValue(undefined);

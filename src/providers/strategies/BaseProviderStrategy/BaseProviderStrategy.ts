@@ -17,12 +17,11 @@ export type LoginOptionsTypes = {
 
 export abstract class BaseProviderStrategy<
   T extends ProviderType = ProviderType
-> implements IProvider<T>
-{
+> implements IProvider<T> {
   protected address?: string = '';
   protected _login:
-    | ((options?: LoginOptionsTypes) => Promise<IProviderAccount | null>)
-    | null = null;
+    ((options?: LoginOptionsTypes) => Promise<IProviderAccount | null>) | null =
+    null;
   protected loginAbortController: AbortController | null = null;
 
   /*

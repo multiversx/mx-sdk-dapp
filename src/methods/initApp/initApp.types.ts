@@ -84,8 +84,7 @@ export type CustomNetworkDappConfigType = BaseDappConfigType & {
 };
 
 export type DappConfigType =
-  | EnvironmentDappConfigType
-  | CustomNetworkDappConfigType;
+  EnvironmentDappConfigType | CustomNetworkDappConfigType;
 
 export type InitAppType = {
   /**

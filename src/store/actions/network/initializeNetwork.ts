@@ -17,10 +17,10 @@ export type InitializeNetworkPropsType = {
 const hasCustomUrl = (config: CustomNetworkType) =>
   Boolean(
     config?.apiAddress ||
-      config?.walletAddress ||
-      config?.iframeWalletAddress ||
-      config?.explorerAddress ||
-      config?.websocketUrl
+    config?.walletAddress ||
+    config?.iframeWalletAddress ||
+    config?.explorerAddress ||
+    config?.websocketUrl
   );
 
 export const initializeNetwork = async ({
