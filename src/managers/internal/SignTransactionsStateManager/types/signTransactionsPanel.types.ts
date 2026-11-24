@@ -59,6 +59,8 @@ export interface ISignTransactionsPanelCommonData {
     amount: string;
     usdValue: string;
   };
+  // set when the token transfer of this screen cannot be shown as amount and token
+  tokenTransferWarning?: string;
 }
 
 export interface ISignTransactionsPanelData {

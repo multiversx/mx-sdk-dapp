@@ -1,4 +1,4 @@
-import BigNumber from 'bignumber.js';
+import { parseHexNumber, toEvenHex } from 'utils/decoders/decodeHexArgument';
 
 export const getTokenIdentifier = ({
   tokenId,
@@ -11,14 +11,11 @@ export const getTokenIdentifier = ({
     return tokenId ?? '';
   }
 
-  const nonceValue = new BigNumber(nonce, 16);
+  const nonceValue = parseHexNumber(nonce);
 
-  if (nonceValue.isNaN()) {
+  if (nonceValue == null) {
     return `${tokenId}-${nonce}`;
   }
 
-  const hexNonce = nonceValue.toString(16);
-  const evenHexNonce = hexNonce.length % 2 ? `0${hexNonce}` : hexNonce;
-
-  return `${tokenId}-${evenHexNonce}`;
+  return `${tokenId}-${toEvenHex(nonceValue)}`;
 };

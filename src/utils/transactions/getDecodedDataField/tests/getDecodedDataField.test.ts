@@ -124,5 +124,74 @@ describe('getDecodedDataField tests', () => {
     it('does not show control characters as text', () => {
       expect(getSmart(`claim@${tokenHex}@0102`)).toBe('claim@TKN-abcdef@258');
     });
+
+    it.each([
+      ['wider than 8 bytes', '010000000000000002'],
+      ['of odd length', '2'],
+      ['above the transfers supplied', '05']
+    ])(
+      'shows MultiESDTNFTTransfer amounts as numbers when the count is %s',
+      (_case, count) => {
+        const data = [
+          'MultiESDTNFTTransfer',
+          receiverHex,
+          count,
+          tokenHex,
+          '',
+          '31303030',
+          nftHex,
+          '31',
+          '41424344'
+        ].join('@');
+
+        const parts = getSmart(data).split('@');
+
+        expect(parts[5]).toBe('825241648');
+        expect(parts[7]).toBe('49');
+        expect(parts[8]).toBe('1094861636');
+      }
+    );
+  });
+
+  describe('transfer arguments', () => {
+    const tokenHex = Buffer.from('TKN-abcdef').toString('hex');
+    const receiverHex = 'ab'.repeat(32);
+    const warning = (functionName: string) =>
+      `Arguments of ${functionName} do not match the expected format`;
+
+    it.each(Object.values(DecodeMethodEnum))(
+      'warns about a MultiESDTNFTTransfer whose count does not match, in the %s view',
+      (decodeMethod) => {
+        const data = `MultiESDTNFTTransfer@${receiverHex}@010000000000000001@${tokenHex}@@31303030`;
+
+        expect(
+          getDecodedDataField({ data, decodeMethod }).validationWarnings
+        ).toContain(warning('MultiESDTNFTTransfer'));
+      }
+    );
+
+    it.each([
+      ['ESDTTransfer', `@${tokenHex}`],
+      ['ESDTNFTTransfer', `@${tokenHex}@01@01@${'ab'.repeat(20)}`],
+      ['ESDTNFTBurn', `@${tokenHex}@@01`]
+    ])('warns about %s%s', (functionName, args) => {
+      expect(
+        getDecodedDataField({
+          data: `${functionName}${args}`,
+          decodeMethod: DecodeMethodEnum.raw
+        }).validationWarnings
+      ).toContain(warning(functionName));
+    });
+
+    it.each([
+      `ESDTTransfer@${tokenHex}@01`,
+      `ESDTNFTTransfer@${tokenHex}@01@01@${receiverHex}`,
+      `MultiESDTNFTTransfer@${receiverHex}@01@${tokenHex}@@01@636c61696d`
+    ])('does not warn about %s', (data) => {
+      expect(
+        getDecodedDataField({ data, decodeMethod: DecodeMethodEnum.smart })
+          .validationWarnings
+      ).toEqual([]);
+    });
   });
 });
