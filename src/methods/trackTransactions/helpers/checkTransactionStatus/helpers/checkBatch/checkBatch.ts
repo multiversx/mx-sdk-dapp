@@ -10,6 +10,7 @@ import {
 import { SignedTransactionType } from 'types/transactions.types';
 
 import { refreshAccount } from 'utils/account/refreshAccount';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { getPendingTransactions } from '../getPendingTransactions';
 import { runTransactionStatusUpdate } from './helpers/runTransactionStatusUpdate';
 
@@ -110,6 +111,6 @@ export async function checkBatch({
       });
     }
   } catch (error) {
-    console.error(error);
+    console.error(getErrorLogDetails(error));
   }
 }

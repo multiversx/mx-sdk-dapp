@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 const buildWebsocketUrl = (host: string): string => {
   if (typeof host !== 'string' || host.length === 0) {
@@ -32,7 +33,7 @@ export async function getWebsocketUrl(apiAddress: string) {
 
     return buildWebsocketUrl(data?.url);
   } catch (err) {
-    console.error(err);
+    console.error(getErrorLogDetails(err));
     throw new Error('Can not get websocket url');
   }
 }

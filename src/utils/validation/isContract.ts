@@ -4,6 +4,7 @@ import {
   TypesOfSmartContractCallsEnum
 } from 'types/enums.types';
 import { decodeBase64, isStringBase64 } from 'utils/decoders/base64Utils';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { addressIsValid } from './addressIsValid';
 import { isHexValidCharacters, isHexValidLength } from './hex';
 
@@ -77,7 +78,7 @@ export function getAddressFromDataField({
       ? getTransferDestination(parsedData)
       : receiver;
   } catch (err) {
-    console.log(err);
+    console.log(getErrorLogDetails(err));
     return;
   }
 }

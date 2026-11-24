@@ -3,6 +3,7 @@ import { getCleanApiAddress } from 'apiCalls/configuration/getCleanApiAddress';
 import { ECONOMICS_ENDPOINT } from 'apiCalls/endpoints';
 import { economicsSchema } from 'apiCalls/utils/apiResponseSchemas';
 import { validateApiResponse } from 'apiCalls/utils/validateApiResponse';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 export interface EconomicsInfoType {
   totalSupply: number;
@@ -34,7 +35,7 @@ export async function getEconomics({
 
     return data;
   } catch (err) {
-    console.error('err fetching economics info', err);
+    console.error('err fetching economics info', getErrorLogDetails(err));
     return null;
   }
 }

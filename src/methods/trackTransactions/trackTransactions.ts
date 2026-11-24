@@ -9,6 +9,7 @@ import { StoreType } from 'store/store.types';
 import { SubscriptionsEnum } from 'types/subscriptions.type';
 import { WebsocketTransactionEventsEnum } from 'types/websocket.types';
 import { refreshAccount } from 'utils/account/refreshAccount';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { checkTransactionStatus } from './helpers/checkTransactionStatus';
 import { getPollingInterval } from './helpers/getPollingInterval';
 import { createWebsocketHashResolver } from './helpers/resolveWebsocketHashes';
@@ -89,7 +90,7 @@ export async function trackTransactions(): Promise<{
     } catch (error) {
       console.error(
         '[trackTransactions] Error checking transaction status:',
-        error
+        getErrorLogDetails(error)
       );
     }
   };
@@ -205,7 +206,7 @@ export async function trackTransactions(): Promise<{
           .catch((error) => {
             console.error(
               '[trackTransactions] Error resolving websocket hashes:',
-              error
+              getErrorLogDetails(error)
             );
           });
       }

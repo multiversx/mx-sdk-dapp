@@ -189,8 +189,13 @@ describe('getExtractTransactionsInfo', () => {
   });
 
   it('does not fail when the address check fails', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => null);
     (getScamAddressData as jest.Mock).mockRejectedValue(
-      new Error('Network Error')
+      Object.assign(new Error('Network Error'), {
+        config: { headers: { Authorization: 'Bearer secret-token' } }
+      })
     );
 
     const transaction = createMultiTransfer();
@@ -204,5 +209,11 @@ describe('getExtractTransactionsInfo', () => {
     await expect(extract(transaction)).resolves.toMatchObject({
       receiverScamInfo: null
     });
+    expect(consoleError).toHaveBeenCalled();
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+      'secret-token'
+    );
+
+    consoleError.mockRestore();
   });
 });

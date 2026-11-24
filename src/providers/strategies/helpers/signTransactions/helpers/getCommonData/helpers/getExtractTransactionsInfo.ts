@@ -8,6 +8,7 @@ import {
   MultiSignTransactionType,
   TransactionDataTokenType
 } from 'types/transactions.types';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { checkIsValidSender } from './checkIsValidSender';
 import { getTxInfoByDataField } from './getTxInfoByDataField';
 import { isTokenTransfer } from '../../isTokenTransfer';
@@ -111,7 +112,10 @@ export function getExtractTransactionsInfo({
           flaggedReceivers.set(receiverKey, data.scamInfo);
         }
       } catch (error) {
-        console.error('Failed checking the receiver address', error);
+        console.error(
+          'Failed checking the receiver address',
+          getErrorLogDetails(error)
+        );
       }
     }
 

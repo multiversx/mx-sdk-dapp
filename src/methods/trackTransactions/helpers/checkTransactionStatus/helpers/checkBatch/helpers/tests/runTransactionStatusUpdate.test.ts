@@ -365,7 +365,7 @@ describe('runTransactionStatusUpdate tests', () => {
       sessionId
     });
 
-    expect(consoleSpy).toHaveBeenCalledWith(error);
+    expect(consoleSpy).toHaveBeenCalledWith(error.message);
     expect(updateSessionStatus).toHaveBeenCalledWith({
       sessionId,
       status: TransactionBatchStatusesEnum.timedOut

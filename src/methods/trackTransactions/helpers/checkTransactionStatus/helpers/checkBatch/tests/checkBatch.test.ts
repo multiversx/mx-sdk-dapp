@@ -167,6 +167,30 @@ describe('checkBatch', () => {
       transactionBatch: mockTransactions
     });
 
-    expect(consoleSpy).toHaveBeenCalledWith(error);
+    expect(consoleSpy).toHaveBeenCalledWith('Test error');
+  });
+
+  it('logs a failed transactions request without its headers', async () => {
+    const consoleSpy = jest.spyOn(console, 'error');
+    setupMocks(TransactionServerStatusesEnum.success);
+    mockGetTransactionsByHashes.mockRejectedValue(
+      Object.assign(new Error('Network Error'), {
+        config: {
+          url: 'https://api.example/transactions?hashes=abc',
+          headers: { Authorization: 'Bearer secret-token' }
+        }
+      })
+    );
+
+    await checkBatch({
+      sessionId,
+      transactionBatch: mockTransactions
+    });
+
+    const logged = JSON.stringify(consoleSpy.mock.calls);
+
+    expect(logged).toContain('Network Error');
+    expect(logged).not.toContain('secret-token');
+    expect(logged).not.toContain('hashes=abc');
   });
 });
