@@ -3,6 +3,7 @@ import { defineCustomElements } from 'lib/sdkDappUi';
 import { LogoutManager } from 'managers/LogoutManager/LogoutManager';
 import { ToastManager } from 'managers/ToastManager';
 import { registerDefaultCallbacks } from 'managers/TransactionManager/helpers/sessionCallbacks';
+import { clearOrphanedTokenLogin } from 'methods/initApp/helpers/clearOrphanedTokenLogin';
 import {
   resolveFlagsConfig,
   warnInsecureDefault
@@ -209,6 +210,7 @@ async function runInitApp({
 
   if (!isAppInitialized) {
     validateRehydratedSession({ nativeAuthConfig, storedChainId });
+    clearOrphanedTokenLogin();
   }
 
   const isLoggedIn = getIsLoggedIn();
@@ -261,6 +263,7 @@ async function runInitApp({
       nativeAuthConfig,
       storedChainId: lateStoredChainId
     });
+    clearOrphanedTokenLogin();
 
     const isProviderRestored = await restoreProviderSafely();
     await startLoggedInSession(isProviderRestored);

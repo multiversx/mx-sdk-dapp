@@ -30,4 +30,12 @@ describe('warnInsecureDefault', () => {
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('uses the hint given for a setting that is not a flag', () => {
+    warnInsecureDefault('webviewParentOrigins', 'message', 'Set the origins.');
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[sdk-dapp] message\nSet the origins.'
+    );
+  });
 });

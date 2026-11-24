@@ -1,4 +1,5 @@
 import { isMobileWebview } from 'lib/sdkWebviewProvider';
+import { resetInsecureDefaultWarnings } from 'methods/initApp/helpers/flagsConfig';
 import { ProviderTypeEnum } from 'providers/types/providerFactory.types';
 import { providerTypeSelector } from 'store/selectors/loginInfoSelectors';
 import { getState } from 'store/store';
@@ -20,7 +21,10 @@ describe('restoreProvider tests', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
-    (getState as jest.Mock).mockReturnValue({ account: { address: '' } });
+    (getState as jest.Mock).mockReturnValue({
+      account: { address: '' },
+      config: { settings: null }
+    });
     (isMobileWebview as jest.Mock).mockReturnValue(false);
     (getIsInIframe as jest.Mock).mockReturnValue(false);
 
@@ -44,8 +48,11 @@ describe('restoreProvider tests', () => {
     };
   }
 
-  const storeSession = (account: Record<string, string>) =>
-    (getState as jest.Mock).mockReturnValue({ account });
+  const storeSession = (
+    account: Record<string, string>,
+    settings: Record<string, unknown> | null = null
+  ) =>
+    (getState as jest.Mock).mockReturnValue({ account, config: { settings } });
 
   it('should return early when provider type is null', async () => {
     (providerTypeSelector as jest.Mock).mockReturnValue(null);
@@ -180,6 +187,61 @@ describe('restoreProvider tests', () => {
       expect(ProviderFactory.create).toHaveBeenCalledTimes(1);
       expect(webviewProvider.login).toHaveBeenCalled();
       expect(setAccountProvider).toHaveBeenCalledWith(webviewProvider);
+    });
+
+    describe('parent origins', () => {
+      let warnSpy: jest.SpyInstance;
+
+      beforeEach(() => {
+        resetInsecureDefaultWarnings();
+        warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => null);
+        (providerTypeSelector as jest.Mock).mockReturnValue(
+          ProviderTypeEnum.extension
+        );
+        (ProviderFactory.create as jest.Mock).mockResolvedValue(
+          createProvider(ProviderTypeEnum.extension)
+        );
+      });
+
+      afterEach(() => warnSpy.mockRestore());
+
+      const getWarnings = () =>
+        warnSpy.mock.calls
+          .map(([message]) => String(message))
+          .filter((message) => message.includes('webviewParentOrigins'));
+
+      it('warns when no parent origins are set', async () => {
+        await restoreProvider();
+
+        expect(getWarnings()).toHaveLength(1);
+      });
+
+      it('does not warn when the parent origins are set', async () => {
+        storeSession(
+          { address: storedAddress },
+          { webviewParentOrigins: ['https://hub.example'] }
+        );
+
+        await restoreProvider();
+
+        expect(getWarnings()).toHaveLength(0);
+      });
+
+      it('does not warn outside a frame', async () => {
+        (getIsInIframe as jest.Mock).mockReturnValue(false);
+
+        await restoreProvider();
+
+        expect(getWarnings()).toHaveLength(0);
+      });
+
+      it('does not warn in a mobile webview', async () => {
+        (isMobileWebview as jest.Mock).mockReturnValue(true);
+
+        await restoreProvider();
+
+        expect(getWarnings()).toHaveLength(0);
+      });
     });
   });
 });
