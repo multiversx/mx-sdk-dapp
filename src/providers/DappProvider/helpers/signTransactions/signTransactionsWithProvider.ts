@@ -11,6 +11,9 @@ import {
   ProviderTypeEnum
 } from 'providers/types/providerFactory.types';
 import { setAccountNonce } from 'store/actions/account/accountActions';
+import { chainIdSelector } from 'store/selectors/networkSelectors';
+import { getState } from 'store/store';
+import { SigningErrorsEnum } from 'types/enums.types';
 import {
   getNextReservedNonce,
   releaseNonces,
@@ -43,6 +46,16 @@ export async function signTransactionsWithProvider({
   transactions,
   options = {}
 }: SignTransactionsType): Promise<Transaction[]> {
+  const chainId = chainIdSelector(getState());
+
+  if (
+    chainId &&
+    transactions.some((transaction) => transaction.chainID !== chainId)
+  ) {
+    console.error(SigningErrorsEnum.chainIdMismatch);
+    throw new Error(SigningErrorsEnum.chainIdMismatch);
+  }
+
   await refreshAccount();
   const { address, isGuarded, activeGuardianAddress, nonce } = getAccount();
   const isLedger = provider.getType() === ProviderTypeEnum.ledger;

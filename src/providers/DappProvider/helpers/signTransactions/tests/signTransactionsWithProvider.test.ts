@@ -3,6 +3,9 @@ import { Address, Transaction } from 'lib/sdkCore';
 import { getAccount } from 'methods/account/getAccount';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { setAccountNonce } from 'store/actions/account/accountActions';
+import { setNetworkConfig } from 'store/actions/network/networkActions';
+import { emptyNetwork } from 'store/slices/network/emptyNetwork';
+import { SigningErrorsEnum } from 'types/enums.types';
 import {
   clearNonceReservations,
   getNextReservedNonce
@@ -252,6 +255,49 @@ describe('signTransactionsWithProvider', () => {
       });
 
       expect(signed.guardian.toBech32()).toBe(accountGuardian);
+    });
+  });
+
+  describe('chain id', () => {
+    const createSigningProvider = () =>
+      ({
+        getType: () => 'extension',
+        signTransactions: jest.fn(
+          async (transactions: Transaction[]) => transactions
+        )
+      }) as unknown as IProvider;
+
+    afterEach(() => {
+      setNetworkConfig({ ...emptyNetwork });
+    });
+
+    it('does not ask the provider to sign a transaction for another chain', async () => {
+      setNetworkConfig({ ...emptyNetwork, chainId: 'D' });
+      const provider = createSigningProvider();
+      const mainnetTransaction = createTransaction();
+      mainnetTransaction.chainID = '1';
+
+      await expect(
+        signTransactionsWithProvider({
+          provider,
+          transactions: [createTransaction(), mainnetTransaction]
+        })
+      ).rejects.toThrow(SigningErrorsEnum.chainIdMismatch);
+
+      expect(provider.signTransactions).not.toHaveBeenCalled();
+      expect(getNextReservedNonce(testAddress)).toBe(0);
+    });
+
+    it('signs transactions for the configured chain', async () => {
+      setNetworkConfig({ ...emptyNetwork, chainId: 'D' });
+      const provider = createSigningProvider();
+
+      await signTransactionsWithProvider({
+        provider,
+        transactions: [createTransaction()]
+      });
+
+      expect(provider.signTransactions).toHaveBeenCalledTimes(1);
     });
   });
 });
