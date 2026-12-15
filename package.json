@@ -1,7 +1,6 @@
 {
   "name": "@multiversx/sdk-dapp",
-  "version": "5.8.0-alpha.3",
-  "packageManager": "pnpm@11.11.0",
+  "version": "5.8.0-alpha.5",
   "engines": {
     "node": ">=20"
   },
@@ -46,11 +45,11 @@
     "@lifeomic/axios-fetch": "3.1.0",
     "@multiversx/sdk-extension-provider": "5.2.0-alpha.1",
     "@multiversx/sdk-hw-provider": "8.3.0",
-    "@multiversx/sdk-native-auth-client": "2.1.0-alpha.0",
-    "@multiversx/sdk-wallet-connect-provider": "6.2.0",
+    "@multiversx/sdk-native-auth-client": "2.1.0",
+    "@multiversx/sdk-wallet-connect-provider": "6.2.1",
     "@multiversx/sdk-web-wallet-cross-window-provider": "3.3.0",
-    "@multiversx/sdk-web-wallet-iframe-provider": "4.1.0-alpha.0",
-    "@multiversx/sdk-webview-provider": "3.3.0-alpha.1",
+    "@multiversx/sdk-web-wallet-iframe-provider": "4.1.0",
+    "@multiversx/sdk-webview-provider": "3.3.0",
     "immer": "10.2.0",
     "linkifyjs": "4.4.0",
     "lodash.isempty": "4.4.0",
@@ -64,18 +63,18 @@
   },
   "peerDependencies": {
     "@multiversx/sdk-core": "^14.x || ^15.x || ^16.x",
-    "@multiversx/sdk-dapp-utils": "3.2.0-alpha.0",
+    "@multiversx/sdk-dapp-utils": "3.2.0",
     "axios": ">=1.20.0",
     "bignumber.js": "^9.x",
     "protobufjs": "^7.5.5"
   },
   "optionalDependencies": {
-    "@multiversx/sdk-dapp-ui": ">=0.1.27-alpha.0 <0.2.0"
+    "@multiversx/sdk-dapp-ui": ">=0.1.27 <0.2.0"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
-    "@multiversx/sdk-core": "^16.0.0",
-    "@multiversx/sdk-dapp-utils": "3.2.0-alpha.0",
+    "@multiversx/sdk-core": "^16.1.0",
+    "@multiversx/sdk-dapp-utils": "3.2.0",
     "@swc/core": "1.16.22",
     "@swc/jest": "0.2.39",
     "@types/jest": "30.0.0",
