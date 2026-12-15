@@ -30,9 +30,21 @@ export const getTextWithLinks = (text: string): TextWithLinksType => {
   };
 };
 
-// links written so that they are not recognised as links, e.g. "domain[.]com" or "hxxps://"
+// links written so that they are not recognised as links, e.g. "domain[.]com", "domain ( dot ) com" or "hxxps://"
 const OBFUSCATED_LINK =
-  /hxxps?:\/\/|\w\s*(\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\))\s*\w/i;
+  /hxxps?:\/\/|[\p{L}\p{N}]\s*[[({<]\s*(?:\.|dot)\s*[\])}>]\s*[\p{L}\p{N}]/iu;
+
+// characters that render as nothing
+const IGNORABLE_CHARACTERS = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+
+// full stops that browsers read as "." in a domain
+const DOT_LOOKALIKES = /[\u2024\u3002\uFE52\uFF0E\uFF61]/gu;
+
+const getLinkDetectionText = (text: string) =>
+  text
+    .normalize('NFKC')
+    .replace(IGNORABLE_CHARACTERS, '')
+    .replace(DOT_LOOKALIKES, '.');
 
 /**
  * @description It checks if an asset contains suspicious info
@@ -59,9 +71,12 @@ export const getScamFlag = ({
     scamInfo?.info ?? 'suspicious content'
   }`;
   const { textWithLinks, hasLinks } = getTextWithLinks(message);
-  const hasObfuscatedLink = OBFUSCATED_LINK.test(message ?? '');
+  const detectionText = getLinkDetectionText(message ?? '');
+  const hasHiddenLink =
+    detectionText !== message && getTextWithLinks(detectionText).hasLinks;
+  const hasObfuscatedLink = OBFUSCATED_LINK.test(detectionText);
 
-  if (hasLinks || hasObfuscatedLink || isNsfw || scamInfo) {
+  if (hasLinks || hasHiddenLink || hasObfuscatedLink || isNsfw || scamInfo) {
     return {
       message: outputMessage,
       textWithLinks,

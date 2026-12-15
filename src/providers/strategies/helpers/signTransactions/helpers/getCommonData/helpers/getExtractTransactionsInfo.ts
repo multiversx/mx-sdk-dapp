@@ -8,6 +8,7 @@ import {
   MultiSignTransactionType,
   TransactionDataTokenType
 } from 'types/transactions.types';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { checkIsValidSender } from './checkIsValidSender';
 import { getTxInfoByDataField } from './getTxInfoByDataField';
 import { isTokenTransfer } from '../../isTokenTransfer';
@@ -59,13 +60,15 @@ export function getExtractTransactionsInfo({
             baseURL: apiAddress
           });
 
-    const { transaction, multiTxData, transactionIndex } = currentTx;
+    const { transaction, multiTxData, transactionIndex, tokenInfo } = currentTx;
     const dataField = Buffer.from(transaction.data ?? []).toString();
-    const transactionTokenInfo = getTxInfoByDataField({
-      data: dataField,
-      multiTransactionData: multiTxData,
-      parsedTransactionsByDataField
-    });
+    const transactionTokenInfo =
+      tokenInfo ??
+      getTxInfoByDataField({
+        data: dataField,
+        multiTransactionData: multiTxData,
+        parsedTransactionsByDataField
+      });
 
     const { tokenId } = transactionTokenInfo;
     const receiver = getEffectiveReceiver(transaction);
@@ -109,7 +112,10 @@ export function getExtractTransactionsInfo({
           flaggedReceivers.set(receiverKey, data.scamInfo);
         }
       } catch (error) {
-        console.error('Failed checking the receiver address', error);
+        console.error(
+          'Failed checking the receiver address',
+          getErrorLogDetails(error)
+        );
       }
     }
 
@@ -126,7 +132,8 @@ export function getExtractTransactionsInfo({
       isTokenTransaction,
       dataField,
       transactionIndex,
-      needsSigning: currentTx.needsSigning
+      needsSigning: currentTx.needsSigning,
+      hasUndecodedTransfer: Boolean(currentTx.hasUndecodedTransfer)
     };
   };
   return extractTransactionsInfo;

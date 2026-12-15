@@ -49,6 +49,8 @@ export class WebviewClient {
   private readonly pendingLogins = new Set<MessageEventSource>();
   private readonly handleLoginCancelled: () => Promise<void>;
   private readonly allowedOrigins: Set<string>;
+  // login and signing requests are handled one at a time
+  private pendingRequest: Promise<unknown> = Promise.resolve();
 
   constructor({ onLoginCancelled, allowedOrigins }: WebviewClientPropsType) {
     this.handleMessage = this.handleMessage.bind(this);
@@ -186,14 +188,18 @@ export class WebviewClient {
       case WindowProviderRequestEnums.finalizeHandshakeRequest:
         this.handshake({ event });
         break;
-      case WindowProviderRequestEnums.signMessageRequest:
-        this.signMessage({ event, payload: event.data.payload });
+      case WindowProviderRequestEnums.signMessageRequest: {
+        const { payload } = event.data;
+        this.enqueue(() => this.signMessage({ event, payload }));
         break;
-      case WindowProviderRequestEnums.loginRequest:
-        this.login({ event, payload: event.data.payload });
+      }
+      case WindowProviderRequestEnums.loginRequest: {
+        const { payload } = event.data;
+        this.enqueue(() => this.login({ event, payload }));
         break;
+      }
       case WindowProviderRequestEnums.signTransactionsRequest:
-        this.signTransactions({ event });
+        this.enqueue(() => this.signTransactions({ event }));
         break;
       case WindowProviderResponseEnums.cancelResponse: // sent by web-wallet CrossWindow provider
       case 'cancelAction': // sent by Extension provider
@@ -204,6 +210,12 @@ export class WebviewClient {
       default:
         break;
     }
+  }
+
+  private enqueue(request: () => Promise<void>) {
+    const next = this.pendingRequest.then(request, request);
+    this.pendingRequest = next.catch(() => undefined);
+    return next;
   }
 
   private async login({

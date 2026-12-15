@@ -4,6 +4,7 @@ import { GAS_STATION_ENDPOINT } from 'apiCalls/endpoints';
 import { gasStationSchema } from 'apiCalls/utils/apiResponseSchemas';
 import { validateApiResponse } from 'apiCalls/utils/validateApiResponse';
 import { NetworkType } from 'types/network.types';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 interface IGasStationApiResponse {
   lastBlock: number;
@@ -40,8 +41,8 @@ export async function getGasStationMetadataFromApi(
   } catch (err) {
     console.error(
       'Error fetching gas station metadata from:',
-      gasStationUrl,
-      err
+      gasStationUrl.split('?')[0],
+      getErrorLogDetails(err)
     );
     return null;
   }

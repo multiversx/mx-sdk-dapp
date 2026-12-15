@@ -1,3 +1,5 @@
+import { clearOrphanedTokenLogin } from 'methods/initApp/helpers/clearOrphanedTokenLogin';
+import { resetInsecureDefaultWarnings } from 'methods/initApp/helpers/flagsConfig';
 import {
   setFlagsConfig,
   setNativeAuthConfig
@@ -75,9 +77,8 @@ describe('token persistence', () => {
     setFlagsConfig({ persistTokenLogin: false });
     login();
 
-    const { tokenLoginSelector } = await import(
-      'store/selectors/loginInfoSelectors'
-    );
+    const { tokenLoginSelector } =
+      await import('store/selectors/loginInfoSelectors');
     const { getState } = await import('store/store');
 
     expect(tokenLoginSelector(getState())?.nativeAuthToken).toEqual(
@@ -90,5 +91,82 @@ describe('token persistence', () => {
     login();
 
     expect(readPersisted().state.account.address).toEqual(ADDRESS);
+  });
+
+  describe('warning', () => {
+    let warnSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      resetInsecureDefaultWarnings();
+      warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => null);
+    });
+
+    afterEach(() => warnSpy.mockRestore());
+
+    const getWarnings = () =>
+      warnSpy.mock.calls.filter(([message]) =>
+        String(message).includes('persistTokenLogin')
+      );
+
+    it('warns once when the nativeAuth token is persisted', () => {
+      setFlagsConfig({ persistTokenLogin: true });
+      login();
+      login();
+
+      expect(getWarnings()).toHaveLength(1);
+    });
+
+    it('does not warn before a token is stored', () => {
+      setFlagsConfig({ persistTokenLogin: true });
+      loginAction({ address: ADDRESS, providerType: 'extension' } as any);
+
+      expect(getWarnings()).toHaveLength(0);
+    });
+
+    it('does not warn when the token is not persisted', () => {
+      setFlagsConfig({ persistTokenLogin: false });
+      login();
+
+      expect(getWarnings()).toHaveLength(0);
+    });
+  });
+
+  describe('a login that never completed', () => {
+    beforeEach(() => {
+      jest.spyOn(console, 'warn').mockImplementation(() => null);
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('removes a stored token without a logged in account', () => {
+      setFlagsConfig({ persistTokenLogin: true });
+      setTokenLogin({
+        loginToken: 'a-login-token',
+        signature: 'a-signature',
+        nativeAuthToken: 'a-native-auth-token'
+      });
+
+      // a new page restores the stored state
+      initStore(() => localStorage);
+      clearOrphanedTokenLogin();
+
+      const raw = localStorage.getItem(STORE_KEY) ?? '';
+
+      expect(raw).not.toContain('a-native-auth-token');
+      expect(raw).not.toContain('a-login-token');
+      expect(raw).not.toContain('a-signature');
+    });
+
+    it('keeps the token of a logged in account', () => {
+      setFlagsConfig({ persistTokenLogin: true });
+      login();
+
+      initStore(() => localStorage);
+      clearOrphanedTokenLogin();
+
+      expect(readPersisted().state.loginInfo.tokenLogin?.nativeAuthToken).toBe(
+        'a-native-auth-token'
+      );
+    });
   });
 });

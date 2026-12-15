@@ -144,7 +144,7 @@ describe('trackTransactions', () => {
 
       expect(consoleSpy).toHaveBeenCalledWith(
         '[trackTransactions] Error checking transaction status:',
-        expect.any(Error)
+        expect.any(String)
       );
       consoleSpy.mockRestore();
     });

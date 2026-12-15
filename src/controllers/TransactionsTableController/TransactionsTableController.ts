@@ -109,8 +109,8 @@ export class TransactionsTableController {
           name,
           showFormattedAmount: Boolean(
             egldValueData ||
-              tokenValueData?.tokenFormattedAmount ||
-              nftValueData?.tokenFormattedAmount
+            tokenValueData?.tokenFormattedAmount ||
+            nftValueData?.tokenFormattedAmount
           ),
           svgUrl: tokenValueData?.token.svgUrl ?? nftValueData?.token.svgUrl,
           ticker,

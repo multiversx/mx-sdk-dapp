@@ -6,6 +6,7 @@ import {
 } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { createStore } from 'zustand/vanilla';
+import { warnInsecureDefault } from 'methods/initApp/helpers/flagsConfig';
 import { applyMiddlewares } from './middleware';
 import {
   redactDevtoolsAction,
@@ -84,10 +85,22 @@ export const createDAppStore = (getStorageCallback: StorageCallback) => {
         {
           name: 'sdk-dapp-store',
           storage: withSafeWrites(createJSONStorage(getStorageCallback)),
-          partialize: (state) =>
-            redactState(state, {
-              keepTokenLogin: state.config?.flags?.persistTokenLogin !== false
-            })
+          partialize: (state) => {
+            const keepTokenLogin =
+              state.config?.flags?.persistTokenLogin !== false;
+
+            if (
+              keepTokenLogin &&
+              state.loginInfo?.tokenLogin?.nativeAuthToken
+            ) {
+              warnInsecureDefault(
+                'persistTokenLogin',
+                'The nativeAuth token is saved with the rest of the store and stays in storage until logout or until it expires.'
+              );
+            }
+
+            return redactState(state, { keepTokenLogin });
+          }
         }
       ),
       {

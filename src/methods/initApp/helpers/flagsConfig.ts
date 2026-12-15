@@ -24,14 +24,21 @@ export const resolveFlagsConfig = (
 
 const warned = new Set<string>();
 
+type DefaultSettingType = keyof IFlagsConfig | 'webviewParentOrigins';
+
+const getFlagHint = (flag: keyof IFlagsConfig) =>
+  `Set \`dAppConfig.flags.${flag}: ${!DEFAULT_FLAGS_CONFIG[flag]}\` in initApp to opt in. ` +
+  'This becomes the default in v6.';
+
 /**
  * Warns once per process that an opt-in hardening flag is off. Kept to a single
  * emission so that a per-request or per-render code path does not flood the
  * console.
  */
 export const warnInsecureDefault = (
-  flag: keyof IFlagsConfig,
-  message: string
+  flag: DefaultSettingType,
+  message: string,
+  hint?: string
 ) => {
   if (warned.has(flag)) {
     return;
@@ -39,11 +46,13 @@ export const warnInsecureDefault = (
 
   warned.add(flag);
 
-  console.warn(
-    `[sdk-dapp] ${message}\n` +
-      `Set \`dAppConfig.flags.${flag}: ${!DEFAULT_FLAGS_CONFIG[flag]}\` in initApp to opt in. ` +
-      'This becomes the default in v6.'
-  );
+  const settingHint =
+    hint ??
+    (flag in DEFAULT_FLAGS_CONFIG
+      ? getFlagHint(flag as keyof IFlagsConfig)
+      : '');
+
+  console.warn(`[sdk-dapp] ${message}\n${settingHint}`);
 };
 
 export const resetInsecureDefaultWarnings = () => warned.clear();

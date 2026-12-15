@@ -1,4 +1,5 @@
 import { isMobileWebview } from 'lib/sdkWebviewProvider';
+import { warnInsecureDefault } from 'methods/initApp/helpers/flagsConfig';
 import type { DappProvider } from 'providers/DappProvider/DappProvider';
 import {
   ProviderBaseType,
@@ -8,6 +9,7 @@ import {
   addressSelector,
   signerAddressSelector
 } from 'store/selectors/accountSelectors';
+import { providerSettingsSelector } from 'store/selectors/configSelectors';
 import { providerTypeSelector } from 'store/selectors/loginInfoSelectors';
 import { getState } from 'store/store';
 import { getIsInIframe } from 'utils/window/getIsInIframe';
@@ -56,6 +58,18 @@ export async function restoreProvider() {
   const isMobileView = isMobileWebview();
   const isInIframe = getIsInIframe();
   const providerType = providerTypeSelector(getState());
+
+  if (
+    isInIframe &&
+    !isMobileView &&
+    !providerSettingsSelector(getState())?.webviewParentOrigins?.length
+  ) {
+    warnInsecureDefault(
+      'webviewParentOrigins',
+      'This dApp runs in a frame and accepts the webview login of any parent page.',
+      'Set `providers.settings.webviewParentOrigins` in initApp to the origins allowed to embed it.'
+    );
+  }
 
   let type =
     isInIframe || isMobileView ? ProviderTypeEnum.webview : providerType;

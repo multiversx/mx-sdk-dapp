@@ -5,6 +5,7 @@ import {
 import { decodeByMethod } from './decodeByMethod';
 import { getHexValidationWarnings } from './getHexValidationWarnings';
 import { getSmartDecodedParts } from './getSmartDecodedParts';
+import { getTransferArgumentsWarnings } from './getTransferArgumentsWarnings';
 
 interface IGetDisplayValueAndValidationWarnings {
   parts: string[];
@@ -43,6 +44,14 @@ export const getDisplayValueAndValidationWarnings = ({
 
     return decodeByMethod({ data: part, decodeMethod });
   });
+
+  const transferArgumentsWarnings = getTransferArgumentsWarnings(parts);
+
+  if (transferArgumentsWarnings.length) {
+    decodedData.validationWarnings = Array.from(
+      new Set([...decodedData.validationWarnings, ...transferArgumentsWarnings])
+    );
+  }
 
   const decodedParts =
     decodeMethod === DecodeMethodEnum.smart

@@ -96,8 +96,8 @@ export const getTransactionAction = ({
 
   const defaultTransactionActionLabel =
     transaction.function && transaction.function !== 'transfer'
-      ? transactionMethods[transaction.function] ??
-        startCase(transaction.function)
+      ? (transactionMethods[transaction.function] ??
+        startCase(transaction.function))
       : null;
 
   if (isTransfer && transactionArguments) {

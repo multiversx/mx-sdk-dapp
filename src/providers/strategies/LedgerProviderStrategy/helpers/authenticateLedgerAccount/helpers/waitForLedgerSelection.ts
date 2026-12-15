@@ -42,7 +42,7 @@ export async function waitForLedgerSelection({
     reject
   ) {
     async function handleGoToPage(page: number) {
-      const addressesPerPage = manager ? manager.addressesPerPage ?? 1 : 1;
+      const addressesPerPage = manager ? (manager.addressesPerPage ?? 1) : 1;
       const startIndex = new BigNumber(page - 1).times(addressesPerPage);
 
       manager?.updateStartIndex(Math.max(0, parseInt(startIndex.toString())));

@@ -16,6 +16,7 @@ import {
   BatchTransactionsWSResponseType,
   WebsocketTransactionEventsEnum
 } from 'types/websocket.types';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 const TIMEOUT = 3_000;
 const RECONNECTION_ATTEMPTS = 3;
@@ -146,7 +147,7 @@ export async function initializeWebsocketConnection(address: string) {
     try {
       websocketUrl = customWebsocketUrl ?? (await getWebsocketUrl(apiAddress));
     } catch (error) {
-      console.error('Failed to get websocket url:', error);
+      console.error('Failed to get websocket url:', getErrorLogDetails(error));
       updateSocketStatus(WebsocketConnectionStatusEnum.NOT_INITIALIZED);
       throw error;
     }

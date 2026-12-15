@@ -67,7 +67,8 @@ export enum SigningErrorsEnum {
   defaultTransactionStatusMessage = 'Undefined transaction status',
   secondLoginAttemptError = 'Action not allowed. User is logged in. Call logout() first',
   senderDifferentThanLoggedInAddress = 'You cannot sign transactions from a different account',
-  relayerForDifferentSender = 'You cannot sign as the relayer of a transaction sent by a different account'
+  relayerForDifferentSender = 'You cannot sign as the relayer of a transaction sent by a different account',
+  chainIdMismatch = 'Transaction chain ID does not match the network'
 }
 export enum SigningWarningsEnum {
   cancelled = 'Signing canceled',

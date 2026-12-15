@@ -1,5 +1,6 @@
 import { ESDTTransferTypesEnum } from 'types/enums.types';
 import { DecodeMethodEnum } from 'types/serverTransactions.types';
+import { decodeHexArgument } from 'utils/decoders/decodeHexArgument';
 import { decodeByMethod } from './decodeByMethod';
 
 interface ISmartDecodedParts {
@@ -22,13 +23,16 @@ const getNumericIndexes = (parts: string[]): number[] => {
       return [2, 3];
     case ESDTTransferTypesEnum.MultiESDTNFTTransfer: {
       const indexes = [2];
-      const count = parseInt(parts[2] ?? '', 16);
+      const count = decodeHexArgument(parts[2] ?? '');
+      const transferArguments = parts.length - 3;
 
-      if (!Number.isSafeInteger(count)) {
-        return indexes;
-      }
+      // a count that does not match the arguments shows every nonce and amount position as a number
+      const transferCount =
+        count != null && count * BigInt(3) <= BigInt(transferArguments)
+          ? Number(count)
+          : Math.ceil(transferArguments / 3);
 
-      for (let i = 0; i < count && 5 + 3 * i < parts.length; i++) {
+      for (let i = 0; i < transferCount && 4 + 3 * i < parts.length; i++) {
         indexes.push(4 + 3 * i, 5 + 3 * i);
       }
 

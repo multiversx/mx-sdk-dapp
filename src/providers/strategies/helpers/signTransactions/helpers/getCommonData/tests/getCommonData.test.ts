@@ -12,7 +12,11 @@ import {
   TransactionDataTokenType
 } from 'types/transactions.types';
 import { getMultiEsdtTransferData } from '../../getMultiEsdtTransferData/getMultiEsdtTransferData';
-import { getCommonData, GetCommonDataPropsType } from '../getCommonData';
+import {
+  getCommonData,
+  GetCommonDataPropsType,
+  TOKEN_TRANSFER_WARNINGS
+} from '../getCommonData';
 import { mockGetCommonDataInput } from './mockGetCommonDataInput';
 
 const allTransactions: MultiSignTransactionType[] =
@@ -386,7 +390,7 @@ describe('when the gas limit is updated', () => {
       )
     );
 
-    const { tokenTransaction } = await getCommonData({
+    const { tokenTransaction, commonData } = await getCommonData({
       ...mockData,
       currentScreenIndex: 1,
       gasPriceData: {
@@ -397,8 +401,14 @@ describe('when the gas limit is updated', () => {
       network: networkWithGasStationMetadata
     });
 
-    expect(tokenTransaction).toEqual(
-      expect.objectContaining({ identifier: 'WEGLD-a28c59', amount: '1' })
+    // the decimals are unknown, so the amount is not scaled and has no price
+    expect(tokenTransaction).toEqual({
+      identifier: 'WEGLD-a28c59',
+      amount: '1000000000000000000',
+      usdValue: ''
+    });
+    expect(commonData.tokenTransferWarning).toBe(
+      TOKEN_TRANSFER_WARNINGS.unresolved
     );
   });
 });
@@ -479,5 +489,165 @@ describe('EGLD value on token screens', () => {
     expect(tokenTransaction).toEqual(
       expect.objectContaining({ identifier: 'xEGLD', amount: '5' })
     );
+  });
+});
+
+describe('token transfer screens', () => {
+  const tokenHex = Buffer.from('WEGLD-a28c59').toString('hex');
+  const nftHex = Buffer.from('NFT-a1b2c3').toString('hex');
+  const receiverHex = 'ab'.repeat(32);
+  const lowBytesReceiverHex = '7f'.repeat(32);
+
+  const getScreenData = async (
+    transactions: { data: string; value?: string }[],
+    currentScreenIndex = 0
+  ) =>
+    getCommonData({
+      ...mockData,
+      ...getMultiEsdtTransferData(
+        transactions.map(({ data, value = '0' }, index) =>
+          Transaction.newFromPlainObject({
+            ...mockGetCommonDataInput.allTransactions[0].transaction,
+            receiver: testAddress,
+            nonce: 598 + index,
+            value,
+            data: Buffer.from(data).toString('base64')
+          })
+        )
+      ),
+      currentScreenIndex
+    });
+
+  beforeEach(async () => {
+    await tokenDataStorage.clear();
+    server.use(
+      rest.get(
+        '*/tokens/WEGLD-a28c59',
+        mockResponse({ ...testToken, identifier: 'WEGLD-a28c59' })
+      ),
+      rest.get(
+        '*/nfts/NFT-a1b2c3-01',
+        mockResponse({
+          ...testToken,
+          identifier: 'NFT-a1b2c3-01',
+          type: 'NonFungibleESDT',
+          decimals: 0
+        })
+      )
+    );
+  });
+
+  it.each([
+    ['01', '0de0b6b3a7640000'],
+    ['0001', '00000DE0B6B3A7640000']
+  ])(
+    'shows the token of a multi-transfer with count %s and amount %s',
+    async (count, amount) => {
+      const { tokenTransaction, commonData } = await getScreenData([
+        {
+          data: `MultiESDTNFTTransfer@${receiverHex}@${count}@${tokenHex}@@${amount}`
+        }
+      ]);
+
+      expect(tokenTransaction).toEqual(
+        expect.objectContaining({ identifier: 'WEGLD-a28c59', amount: '1' })
+      );
+      expect(commonData.tokenTransferWarning).toBeUndefined();
+    }
+  );
+
+  it.each([
+    ['a count wider than 8 bytes', `010000000000000001@${tokenHex}@@01`],
+    ['a count above the transfers supplied', `02@${tokenHex}@@01`],
+    ['a token that is not hex', `01@WEGLD-a28c59@@01`],
+    ['an amount that is not hex', `01@${tokenHex}@@zz`]
+  ])('shows a warning instead of 0 EGLD for %s', async (_case, args) => {
+    const { tokenTransaction, commonData } = await getScreenData([
+      { data: `MultiESDTNFTTransfer@${receiverHex}@${args}` }
+    ]);
+
+    expect(tokenTransaction?.identifier).not.toBe('xEGLD');
+    expect(tokenTransaction?.amount).toBe('');
+    expect(commonData.tokenTransferWarning).toBe(
+      TOKEN_TRANSFER_WARNINGS.undecoded
+    );
+  });
+
+  it('shows the value of an undecoded transfer as EGLD next to the warning', async () => {
+    const { commonData } = await getScreenData([
+      { data: `ESDTTransfer@${tokenHex}@zz`, value: '5000000000000000000' }
+    ]);
+
+    expect(commonData.tokenTransferWarning).toBe(
+      TOKEN_TRANSFER_WARNINGS.undecoded
+    );
+    expect(commonData.egldValue?.amount).toBe('5');
+  });
+
+  it.each([
+    ['01', '01'],
+    ['0001', '01'],
+    ['01', '0001']
+  ])(
+    'shows an nft sent to an address of low bytes with nonce %s and quantity %s',
+    async (nonce, quantity) => {
+      const { fungibleTransaction, tokenTransaction, commonData } =
+        await getScreenData([
+          {
+            data: `ESDTNFTTransfer@${nftHex}@${nonce}@${quantity}@${lowBytesReceiverHex}`
+          }
+        ]);
+
+      expect(tokenTransaction).toBeNull();
+      expect(fungibleTransaction).toEqual(
+        expect.objectContaining({
+          type: 'NonFungibleESDT',
+          identifier: 'NFT-a1b2c3-01',
+          amount: '1'
+        })
+      );
+      expect(commonData.tokenTransferWarning).toBeUndefined();
+    }
+  );
+
+  it('keeps a transfer when another transaction repeats its data', async () => {
+    const realTransfer = `ESDTTransfer@${tokenHex}@0de0b6b3a7640000`;
+
+    const { tokenTransaction } = await getScreenData([
+      { data: realTransfer },
+      {
+        data: `MultiESDTNFTTransfer@${receiverHex}@01@${tokenHex}@@01@${realTransfer}`
+      }
+    ]);
+
+    expect(tokenTransaction).toEqual(
+      expect.objectContaining({ identifier: 'WEGLD-a28c59', amount: '1' })
+    );
+  });
+
+  it('keeps a transfer when the call after it repeats its data', async () => {
+    const slice = `${tokenHex}@@0de0b6b3a7640000`;
+    const data = `MultiESDTNFTTransfer@${receiverHex}@01@${slice}@${slice}`;
+
+    const { tokenTransaction } = await getScreenData([{ data }], 0);
+
+    expect(tokenTransaction).toEqual(
+      expect.objectContaining({ identifier: 'WEGLD-a28c59', amount: '1' })
+    );
+  });
+
+  it('shows egld sent in a multi-transfer without a token lookup', async () => {
+    const egldHex = Buffer.from('EGLD-000000').toString('hex');
+
+    const { tokenTransaction, commonData } = await getScreenData([
+      {
+        data: `MultiESDTNFTTransfer@${receiverHex}@01@${egldHex}@@0de0b6b3a7640000`
+      }
+    ]);
+
+    expect(tokenTransaction).toEqual(
+      expect.objectContaining({ identifier: 'xEGLD', amount: '1' })
+    );
+    expect(commonData.tokenTransferWarning).toBeUndefined();
   });
 });

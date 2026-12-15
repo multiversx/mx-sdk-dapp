@@ -18,6 +18,7 @@ import {
   SignedTransactionType
 } from 'types/transactions.types';
 import { reserveNonces } from 'utils/account/nonceReservations';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { runSessionCallbacks } from './runSessionCallbacks';
 import { manageFailedTransactions } from './runTransactionFailure';
 import { updateTransactionAndSessionStatus } from './updateTransactionAndSessionStatus';
@@ -152,7 +153,7 @@ export async function runTransactionStatusUpdate({
       });
     }
   } catch (error) {
-    console.error(error);
+    console.error(getErrorLogDetails(error));
 
     if (!getIsSessionTracked(sessionId)) {
       return;

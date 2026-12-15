@@ -1,6 +1,9 @@
 import { BigNumber } from 'bignumber.js';
 import { ACCOUNTS_ENDPOINT } from 'apiCalls/endpoints';
-import { getPersistedTokenDetails } from 'apiCalls/tokens/getPersistedTokenDetails';
+import {
+  getPersistedTokenDetails,
+  TokenOptionType
+} from 'apiCalls/tokens/getPersistedTokenDetails';
 import { MULTI_TRANSFER_EGLD_TOKEN } from 'constants/mvx.constants';
 import { safeWindow } from 'constants/window.constants';
 import { Transaction } from 'lib/sdkCore';
@@ -31,6 +34,13 @@ import { getHighlight } from './helpers/getHighlight';
 import { getHighlightOccurrence } from './helpers/getHighlightOccurrence';
 import { getScCall } from './helpers/getScCall';
 import { getTokenType } from './helpers/getTokenType';
+
+export const TOKEN_TRANSFER_WARNINGS = {
+  undecoded:
+    'The token transfer in this transaction could not be read. Check the data before signing.',
+  unresolved:
+    'The token details could not be loaded, so the amount is shown without decimals. Check the data before signing.'
+};
 
 export type GetCommonDataPropsType = {
   allTransactions: MultiSignTransactionType[];
@@ -94,6 +104,7 @@ export async function getCommonData({
 
   const txInfo = await extractTransactionsInfo(currentTransaction);
 
+  const hasUndecodedTransfer = Boolean(txInfo?.hasUndecodedTransfer);
   const isEgld = !txInfo?.transactionTokenInfo?.tokenId;
   const { tokenId, nonce, amount = '' } = txInfo?.transactionTokenInfo ?? {};
 
@@ -102,19 +113,50 @@ export async function getCommonData({
     ? getTokenIdentifier({ tokenId, nonce })
     : tokenId;
 
-  const tokenDetails = await getPersistedTokenDetails({
-    tokenId: tokenIdForTokenDetails
-  });
+  const isMultiTransferEgld =
+    tokenIdForTokenDetails === MULTI_TRANSFER_EGLD_TOKEN;
 
-  const { esdtPrice, tokenDecimals, type, tokenImageUrl } = tokenDetails;
+  const tokenDetails: TokenOptionType = isMultiTransferEgld
+    ? {
+        tokenDecimals: Number(network.decimals),
+        tokenLabel: egldLabel,
+        tokenImageUrl: '',
+        esdtPrice: price
+      }
+    : await getPersistedTokenDetails({
+        tokenId: tokenIdForTokenDetails
+      });
+
+  const { esdtPrice, tokenDecimals, type, tokenImageUrl, error } = tokenDetails;
 
   const identifier = tokenIdForTokenDetails || undefined;
+
+  const isTokenUnresolved = Boolean(!isEgld && error);
+
+  const tokenTransferWarning = hasUndecodedTransfer
+    ? TOKEN_TRANSFER_WARNINGS.undecoded
+    : isTokenUnresolved
+      ? TOKEN_TRANSFER_WARNINGS.unresolved
+      : null;
 
   const isNft =
     type === NftEnumType.SemiFungibleESDT ||
     type === NftEnumType.NonFungibleESDT;
 
-  if (isNft) {
+  if (hasUndecodedTransfer) {
+    tokenTransaction = {
+      identifier: undefined,
+      amount: '',
+      usdValue: ''
+    };
+  } else if (isTokenUnresolved) {
+    // without the token details the decimals and the price are unknown
+    tokenTransaction = {
+      identifier,
+      amount,
+      usdValue: ''
+    };
+  } else if (isNft) {
     fungibleTransaction = {
       type,
       identifier,
@@ -149,7 +191,7 @@ export async function getCommonData({
   }
 
   const egldValue = getEgldValue({
-    isEgld,
+    isEgld: isEgld && !hasUndecodedTransfer,
     value: transaction.value.toString(),
     decimals: Number(network.decimals),
     digits: Number(network.digits),
@@ -241,7 +283,8 @@ export async function getCommonData({
     ...(txInfo?.receiverScamInfo
       ? { receiverScamInfo: txInfo.receiverScamInfo }
       : {}),
-    ...(egldValue ? { egldValue } : {})
+    ...(egldValue ? { egldValue } : {}),
+    ...(tokenTransferWarning ? { tokenTransferWarning } : {})
   };
 
   return { commonData, tokenTransaction, fungibleTransaction };

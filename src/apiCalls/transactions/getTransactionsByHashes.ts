@@ -64,8 +64,7 @@ export const getTransactionsByHashes = async (
       ...transaction,
       ...getServerMetadata(txOnNetwork),
       status: txOnNetwork?.status as
-        | TransactionServerStatusesEnum
-        | TransactionBatchStatusesEnum,
+        TransactionServerStatusesEnum | TransactionBatchStatusesEnum,
       invalidTransaction: txOnNetwork == null,
       results: txOnNetwork?.results ?? [],
       previousStatus: transaction.status?.toString() || '',

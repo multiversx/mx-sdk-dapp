@@ -3,6 +3,7 @@ import { getLatestNonce } from 'methods/account/getLatestNonce';
 import { getNetworkConfig } from 'methods/network/getNetworkConfig';
 import { getAccountProvider } from 'providers/helpers/accountProvider';
 import { setAccount } from 'store/actions/account/accountActions';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { fetchAccount } from './fetchAccount';
 import { trimUsernameDomain } from './trimUsernameDomain';
 
@@ -29,10 +30,10 @@ const setNewAccount = async () => {
         return accountData;
       }
     } catch (e) {
-      console.error('Failed getting account ', e);
+      console.error('Failed getting account ', getErrorLogDetails(e));
     }
   } catch (e) {
-    console.error('Failed getting address ', e);
+    console.error('Failed getting address ', getErrorLogDetails(e));
   }
 
   return null;

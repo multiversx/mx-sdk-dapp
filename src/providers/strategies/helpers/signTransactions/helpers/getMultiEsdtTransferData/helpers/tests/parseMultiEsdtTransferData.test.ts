@@ -1,4 +1,7 @@
-import { parseMultiEsdtTransferData } from '../parseMultiEsdtTransferData';
+import {
+  getMultiEsdtTransferParseResult,
+  parseMultiEsdtTransferData
+} from '../parseMultiEsdtTransferData';
 
 const removeWhiteSpaces = (str: string) => str.replace(/\s/g, '');
 const one = {
@@ -206,5 +209,61 @@ describe('parseMultiEsdtTransferData tests', () => {
     const data = `MultiESDTNFTTransferFoo@${receiver}@01@544f4b454e2d313233343536@@01`;
 
     expect(parseMultiEsdtTransferData(data)).toEqual([]);
+  });
+
+  describe('argument spelling', () => {
+    const receiver = 'ab'.repeat(32);
+    const tokenHex = Buffer.from('TOKEN-123456').toString('hex');
+
+    it('reads a count written in mixed-case hex', () => {
+      const transfers = Array.from({ length: 0xab }, () => `${tokenHex}@@01`);
+      const data = `MultiESDTNFTTransfer@${receiver}@aB@${transfers.join('@')}`;
+
+      const result = parseMultiEsdtTransferData(data);
+
+      expect(result).toHaveLength(0xab);
+      expect(result[0]).toEqual(
+        expect.objectContaining({ token: 'TOKEN-123456', amount: '1' })
+      );
+    });
+
+    it('reads counts, nonces and amounts with leading zeros or upper-case digits', () => {
+      const data = `MultiESDTNFTTransfer@${receiver}@0002@${tokenHex}@000A@00FF@${tokenHex}@0000@0de0B6b3a7640000`;
+
+      expect(parseMultiEsdtTransferData(data)).toEqual([
+        expect.objectContaining({
+          type: 'nftTransaction',
+          token: 'TOKEN-123456',
+          nonce: '0a',
+          amount: '255'
+        }),
+        expect.objectContaining({
+          type: 'esdtTransaction',
+          token: 'TOKEN-123456',
+          amount: '1000000000000000000'
+        })
+      ]);
+    });
+
+    it.each([
+      ['a count wider than 8 bytes', `010000000000000001@${tokenHex}@@01`],
+      ['a count of odd length', `1@${tokenHex}@@01`],
+      ['a zero count', `00@${tokenHex}@@01`],
+      ['a token that is not hex', `01@TOKEN-123456@@01`],
+      ['a nonce that is not hex', `01@${tokenHex}@zz@01`],
+      ['an amount that is not hex', `01@${tokenHex}@@0x01`]
+    ])('reports a multi-transfer with %s as not decoded', (_case, args) => {
+      expect(
+        getMultiEsdtTransferParseResult(
+          `MultiESDTNFTTransfer@${receiver}@${args}`
+        )
+      ).toEqual({ isMultiTransfer: true, transactions: [] });
+    });
+
+    it('does not report other functions as multi-transfers', () => {
+      expect(
+        getMultiEsdtTransferParseResult(`ESDTTransfer@${tokenHex}@01`)
+      ).toEqual({ isMultiTransfer: false, transactions: [] });
+    });
   });
 });
