@@ -8,3 +8,10 @@ allowBuilds:
   msw: false
   protobufjs: false
   unrs-resolver: false
+overrides:
+  cookie@<0.7.0: ^0.7.0
+  glob@<=14.0.5: ^14.0.6
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  ws@>=8.0.0 <8.23.0: ^8.23.0
