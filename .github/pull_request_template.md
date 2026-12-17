@@ -1,14 +1,6 @@
 ### Issue/Feature
 
-### Reproduce
-
-Issue exists on version `2.` of sdk-dapp.
-
-### Root cause
-
-### Fix
-
-### Additional changes
+- 
 
 ### Contains breaking changes
 
