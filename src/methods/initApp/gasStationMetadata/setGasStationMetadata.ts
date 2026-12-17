@@ -2,6 +2,7 @@ import { getGasStationMetadataFromApi } from 'apiCalls/configuration/getGasStati
 import { initializeNetworkConfig } from 'store/actions/network/networkActions';
 import { networkSelector } from 'store/selectors/networkSelectors';
 import { getState } from 'store/store';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 interface ISetGasStationMetadataParams {
   shard: number;
@@ -44,6 +45,9 @@ export async function setGasStationMetadata({
       });
     }
   } catch (err) {
-    console.error('Error fetching gas station metadata:', err);
+    console.error(
+      'Error fetching gas station metadata:',
+      getErrorLogDetails(err)
+    );
   }
 }

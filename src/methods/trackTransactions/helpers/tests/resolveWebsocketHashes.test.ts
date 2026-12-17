@@ -42,8 +42,32 @@ describe('createWebsocketHashResolver tests', () => {
     await expect(second).resolves.toEqual([]);
     expect(mockCheckTransactionStatus).toHaveBeenCalledTimes(1);
 
+    mockCheckTransactionStatus.mockResolvedValue(undefined);
     releaseCheck();
     await first;
+  });
+
+  it('checks a hash received during its check again once that check ends', async () => {
+    let releaseCheck: () => void = () => undefined;
+    mockCheckTransactionStatus.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolvePromise) => {
+          releaseCheck = resolvePromise;
+        })
+    );
+
+    const { resolve } = createWebsocketHashResolver();
+
+    const first = resolve(['hash-1']);
+    await resolve(['hash-1']);
+
+    releaseCheck();
+    await first;
+
+    expect(mockCheckTransactionStatus).toHaveBeenCalledTimes(2);
+    expect(mockCheckTransactionStatus).toHaveBeenLastCalledWith({
+      hashes: ['hash-1']
+    });
   });
 
   it('resolves only the hashes that are not in flight', async () => {
@@ -64,6 +88,7 @@ describe('createWebsocketHashResolver tests', () => {
       hashes: ['hash-2']
     });
 
+    mockCheckTransactionStatus.mockResolvedValue(undefined);
     releaseChecks.forEach((releaseCheck) => releaseCheck());
     await Promise.all([first, second]);
   });
@@ -88,6 +113,29 @@ describe('createWebsocketHashResolver tests', () => {
 
     await resolve(['hash-1']);
     expect(mockCheckTransactionStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not check a hash again when it arrives before its queued check starts', async () => {
+    let startCheck: () => void = () => undefined;
+    const queuedCheck = jest.fn(
+      (props, onStart: () => void) =>
+        new Promise<void>((resolvePromise) => {
+          startCheck = () => {
+            onStart();
+            mockCheckTransactionStatus(props).then(resolvePromise);
+          };
+        })
+    );
+
+    const { resolve } = createWebsocketHashResolver(queuedCheck);
+
+    const first = resolve(['hash-1']);
+    await expect(resolve(['hash-1'])).resolves.toEqual([]);
+
+    startCheck();
+    await first;
+
+    expect(mockCheckTransactionStatus).toHaveBeenCalledTimes(1);
   });
 
   it('ignores empty input', async () => {

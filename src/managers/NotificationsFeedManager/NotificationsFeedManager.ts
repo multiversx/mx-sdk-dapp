@@ -26,7 +26,11 @@ export class NotificationsFeedManager extends SidePanelBaseManager<
   NotificationsFeedEventsEnum | typeof NOTIFICATIONS_FEED_STORE_SUBSCRIBE
 > {
   private static instance: NotificationsFeedManager;
-  private readonly store: ReturnType<typeof getStore>;
+  private readonly injectedStore?: ReturnType<typeof getStore>;
+
+  private get store() {
+    return this.injectedStore ?? getStore();
+  }
 
   protected initialData: INotificationsFeedManagerData = {
     pendingTransactions: [],
@@ -45,7 +49,7 @@ export class NotificationsFeedManager extends SidePanelBaseManager<
       uiDataUpdateEvent: NotificationsFeedEventsEnum.OPEN,
       uiTag: UITagsEnum.NOTIFICATIONS_FEED
     });
-    this.store = store || getStore();
+    this.injectedStore = store;
     this.data = { ...this.initialData };
   }
 
@@ -86,6 +90,11 @@ export class NotificationsFeedManager extends SidePanelBaseManager<
   /**
    * Close the notifications feed and toggle on the toast manager.
    */
+  private readonly handleCloseEvent = () => this.handleCloseUI();
+
+  private readonly handleClearEvent = () =>
+    this.handleClearNotificationsFeedHistory();
+
   protected async handleCloseUI() {
     const toastManager = ToastManager.getInstance();
     this.closeUI();
@@ -99,12 +108,12 @@ export class NotificationsFeedManager extends SidePanelBaseManager<
 
     this.subscribeToEventBus(
       NotificationsFeedEventsEnum.CLOSE,
-      this.handleCloseUI.bind(this)
+      this.handleCloseEvent
     );
 
     this.subscribeToEventBus(
       NotificationsFeedEventsEnum.CLEAR,
-      this.handleClearNotificationsFeedHistory.bind(this)
+      this.handleClearEvent
     );
   }
 

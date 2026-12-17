@@ -3,7 +3,6 @@ import {
   SessionTypes
 } from '@multiversx/sdk-wallet-connect-provider/out';
 import { account as storeAccount } from '__mocks__/data/storeData/account';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { fallbackWalletConnectConfigurations } from 'constants/walletConnect.constants';
 import { WalletConnectOptionalMethodsEnum } from 'utils/walletconnect/__sdkWalletconnectProvider';
 import { ProviderTypeEnum } from '../../../types/providerFactory.types';
@@ -13,6 +12,7 @@ import { WalletConnectProviderStrategy } from '../WalletConnectProviderStrategy'
 const mockWalletConnectProvider = {
   init: jest.fn(),
   isInitialized: jest.fn(),
+  isConnected: jest.fn(),
   connect: jest.fn(),
   login: jest.fn(),
   logout: jest.fn(),
@@ -20,7 +20,8 @@ const mockWalletConnectProvider = {
   setAccount: jest.fn(),
   signTransactions: jest.fn(),
   signMessage: jest.fn(),
-  sendCustomRequest: jest.fn()
+  sendCustomRequest: jest.fn(),
+  destroy: jest.fn()
 };
 
 jest.mock('utils/walletconnect/__sdkWalletconnectProvider', () => {
@@ -66,8 +67,8 @@ jest.mock('store/store', () => ({
   getState: jest.fn()
 }));
 
-jest.mock('store/actions/sharedActions/sharedActions', () => ({
-  logoutAction: jest.fn()
+jest.mock('providers/DappProvider/helpers/logout/logout', () => ({
+  clearLocalSession: jest.fn()
 }));
 
 jest.mock('methods/account/getAccount', () => ({
@@ -77,6 +78,13 @@ jest.mock('methods/account/getAccount', () => ({
 jest.mock('../../helpers', () => ({
   getPendingTransactionsHandlers: jest.fn()
 }));
+
+jest.mock(
+  '../../helpers/signTransactions/helpers/guardTransactions/guardTransactions',
+  () => ({
+    guardTransactions: jest.fn(async (transactions) => transactions)
+  })
+);
 
 jest.mock('../../helpers/signMessage/signMessage', () => ({
   signMessage: jest.fn()
@@ -111,10 +119,10 @@ const { getState: mockGetState } = jest.requireMock('store/store') as {
   getState: jest.Mock;
 };
 
-const { logoutAction: mockLogoutAction } = jest.requireMock(
-  'store/actions/sharedActions/sharedActions'
+const { clearLocalSession: mockClearLocalSession } = jest.requireMock(
+  'providers/DappProvider/helpers/logout/logout'
 ) as {
-  logoutAction: jest.Mock;
+  clearLocalSession: jest.Mock;
 };
 
 const { getAccount: mockGetAccount } = jest.requireMock(
@@ -150,7 +158,14 @@ const buildHandlers = () => {
   return { manager, onClose };
 };
 
-const createStrategy = () => new WalletConnectProviderStrategy(defaultConfig);
+const { guardTransactions: mockGuardTransactions } = jest.requireMock(
+  '../../helpers/signTransactions/helpers/guardTransactions/guardTransactions'
+) as {
+  guardTransactions: jest.Mock;
+};
+
+const createStrategy = (config = {}) =>
+  new WalletConnectProviderStrategy({ ...defaultConfig, ...config });
 
 describe('WalletConnectProviderStrategy', () => {
   let approvalMock: jest.Mock<Promise<SessionTypes.Struct | undefined>, []>;
@@ -170,6 +185,7 @@ describe('WalletConnectProviderStrategy', () => {
     );
 
     mockWalletConnectProvider.isInitialized.mockReturnValue(false);
+    mockWalletConnectProvider.isConnected.mockReturnValue(true);
     mockWalletConnectProvider.init.mockResolvedValue(undefined);
     mockWalletConnectProvider.connect.mockResolvedValue({
       uri: 'wc://uri',
@@ -194,7 +210,7 @@ describe('WalletConnectProviderStrategy', () => {
     mockNativeAuthConfigSelector.mockReturnValue(undefined);
     mockProviderSettingsSelector.mockReturnValue({});
     mockGetState.mockReturnValue({ state: 'test' });
-    mockLogoutAction.mockReset();
+    mockClearLocalSession.mockReset();
     mockGetAccount.mockReturnValue({
       address: storeAccount.address,
       isGuarded: false,
@@ -204,6 +220,16 @@ describe('WalletConnectProviderStrategy', () => {
     mockGetPendingTransactionsHandlers.mockResolvedValue(buildHandlers());
     mockSignMessageHelper.mockReset();
     mockSignMessageHelper.mockResolvedValue('signed-message');
+  });
+
+  it('clears the whole local session when the wallet disconnects', async () => {
+    const strategy = createStrategy();
+    await strategy.init();
+
+    const [{ onClientLogout }] = MockWalletConnectV2Provider.mock.calls[0];
+    onClientLogout();
+
+    expect(mockClearLocalSession).toHaveBeenCalledTimes(1);
   });
 
   it('initializes provider and updates WalletConnect manager data', async () => {
@@ -268,6 +294,41 @@ describe('WalletConnectProviderStrategy', () => {
 
     expect(secondInit).toBe(true);
     expect(mockWalletConnectProvider.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one initialization between overlapping init calls', async () => {
+    const strategy = createStrategy();
+
+    const results = await Promise.all([strategy.init(), strategy.init()]);
+
+    expect(results).toEqual([true, true]);
+    expect(MockWalletConnectV2Provider).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.init).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys the provider it replaces', async () => {
+    const strategy = createStrategy();
+    const previousProvider = {
+      ...mockWalletConnectProvider,
+      destroy: jest.fn()
+    };
+    (strategy as any).provider = previousProvider;
+
+    await strategy.init();
+
+    expect(previousProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWalletConnectProvider.destroy).not.toHaveBeenCalled();
+  });
+
+  it('destroys the provider when the login is cancelled', async () => {
+    const strategy = createStrategy();
+    await strategy.init();
+
+    strategy.cancelLogin();
+
+    expect(mockWalletConnectProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(() => strategy.isInitialized()).toThrow();
   });
 
   it('performs login using stored approval and closes manager', async () => {
@@ -378,7 +439,7 @@ describe('WalletConnectProviderStrategy', () => {
         message,
         handleSignMessage: expect.any(Function),
         cancelAction: strategy.cancelAction,
-        providerType: providerLabels.extension
+        providerType: ProviderTypeEnum.walletConnect
       })
     );
     expect(result).toBe('signed-message');
@@ -400,6 +461,19 @@ describe('WalletConnectProviderStrategy', () => {
     });
     expect(abortSpy).toHaveBeenCalled();
     abortSpy.mockRestore();
+  });
+
+  it('cancelAction skips the custom request when there is no session', async () => {
+    const strategy = createStrategy();
+    (strategy as any).provider = mockWalletConnectProvider;
+    mockWalletConnectProvider.isConnected.mockReturnValue(false);
+    const controller = new AbortController();
+    (strategy as any).cancelActionAbortController = controller;
+
+    await strategy.cancelAction();
+
+    expect(mockWalletConnectProvider.sendCustomRequest).not.toHaveBeenCalled();
+    expect(controller.signal.aborted).toBe(true);
   });
 
   it('logs errors when sendCustomRequest fails', async () => {
@@ -439,5 +513,110 @@ describe('WalletConnectProviderStrategy', () => {
 
     expect(strategy.isInitialized()).toBe(true);
     await expect(strategy.logout()).resolves.toBe(true);
+  });
+
+  it('stops retrying once the login is cancelled', async () => {
+    const strategy = createStrategy();
+    let rejectLogin: (error: Error) => void = () => {};
+    mockWalletConnectProvider.login.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectLogin = reject;
+        })
+    );
+
+    await strategy.init();
+    const loginPromise = strategy.login();
+    await new Promise(process.nextTick);
+
+    strategy.cancelLogin();
+    rejectLogin(new Error('user reject'));
+
+    await expect(loginPromise).rejects.toThrow('Login cancelled');
+    await new Promise(process.nextTick);
+
+    expect(mockWalletConnectProvider.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not finish a login that was cancelled while pending', async () => {
+    const strategy = createStrategy();
+    let resolveLogin: (value: unknown) => void = () => {};
+    mockWalletConnectProvider.login.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLogin = resolve;
+        })
+    );
+
+    await strategy.init();
+    const loginPromise = strategy.login();
+    await new Promise(process.nextTick);
+
+    strategy.cancelLogin();
+    resolveLogin({ address: 'erd1late', signature: 'sig' });
+
+    await expect(loginPromise).rejects.toThrow('Login cancelled');
+    await new Promise(process.nextTick);
+
+    expect(mockWalletConnectProvider.logout).toHaveBeenCalled();
+    // destroyed only after the late session was logged out
+    expect(mockWalletConnectProvider.destroy).toHaveBeenCalledTimes(1);
+    expect(
+      mockWalletConnectProvider.logout.mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      mockWalletConnectProvider.destroy.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('gives up after a bounded number of attempts', async () => {
+    const strategy = createStrategy();
+    mockWalletConnectProvider.login.mockRejectedValue(new Error('rejected'));
+    const consoleSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    await strategy.init();
+
+    await expect(strategy.login()).rejects.toThrow('rejected');
+    expect(mockWalletConnectProvider.login).toHaveBeenCalledTimes(3);
+
+    consoleSpy.mockRestore();
+  });
+
+  it('requests the configured methods without accumulating them across instances', async () => {
+    mockNativeAuthConfigSelector.mockReturnValue({ origin: 'https://dapp' });
+
+    await createStrategy({ customRequestMethods: ['mvx_custom'] }).init();
+    await createStrategy().init();
+
+    const [firstCall, secondCall] =
+      mockWalletConnectProvider.connect.mock.calls;
+
+    expect(firstCall[0].methods).toEqual([
+      WalletConnectOptionalMethodsEnum.CANCEL_ACTION,
+      WalletConnectOptionalMethodsEnum.SIGN_LOGIN_TOKEN,
+      WalletConnectOptionalMethodsEnum.SIGN_NATIVE_AUTH_TOKEN,
+      'mvx_custom'
+    ]);
+    expect(secondCall[0].methods).toEqual([
+      WalletConnectOptionalMethodsEnum.CANCEL_ACTION,
+      WalletConnectOptionalMethodsEnum.SIGN_LOGIN_TOKEN,
+      WalletConnectOptionalMethodsEnum.SIGN_NATIVE_AUTH_TOKEN
+    ]);
+  });
+
+  it('honours skipGuardian and the callback when signing', async () => {
+    mockGetPendingTransactionsHandlers.mockResolvedValue(buildHandlers());
+    const strategy = createStrategy();
+    (strategy as any).provider = mockWalletConnectProvider;
+    const callback = jest.fn(async (transactions) => transactions);
+
+    await strategy.signTransactions([{ hash: 'tx' } as any], {
+      skipGuardian: true,
+      callback
+    });
+
+    expect(callback).toHaveBeenCalledWith([{ hash: 'signed' }]);
+    expect(mockGuardTransactions).not.toHaveBeenCalled();
   });
 });

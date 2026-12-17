@@ -1,8 +1,11 @@
 import BigNumber from 'bignumber.js';
+import { getSessionExpiration } from 'managers/LogoutManager/helpers/getSessionExpiration';
 import { ToastManager } from 'managers/ToastManager';
+import { warnInsecureDefault } from 'methods/initApp/helpers/flagsConfig';
+import { getFlagsConfig } from 'methods/initApp/helpers/getFlagsConfig';
+import { LogoutPropsType } from 'providers/DappProvider/helpers/logout/logout';
 import { getAccountProvider } from 'providers/helpers/accountProvider';
 import { ProviderTypeEnum } from 'providers/types/providerFactory.types';
-import { getTokenExpiration } from 'services/nativeAuth/methods/getTokenExpiration';
 import {
   addressSelector,
   isLoggedInSelector
@@ -15,7 +18,10 @@ import { getHumanReadableTokenExpirationTime } from './helpers/getHumanReadableT
 
 export class LogoutManager {
   private static instance: LogoutManager;
-  private store = getStore();
+  private get store() {
+    return getStore();
+  }
+
   private warningLogoutTimeoutRef: ReturnType<typeof setInterval> | null = null;
   private actualLogoutTimeoutRef: ReturnType<typeof setInterval> | null = null;
   private plannedLogoutTimeoutRef: ReturnType<typeof setInterval> | null = null;
@@ -32,21 +38,38 @@ export class LogoutManager {
 
   public init = async () => {
     if (!this.shouldStart()) {
+      this.stop();
       return;
     }
 
     const state = this.store.getState();
-    const tokenLogin = tokenLoginSelector(state);
 
-    const { isExpired: isNativeAuthTokenExpired } = getTokenExpiration(
-      tokenLogin?.nativeAuthToken
-    );
+    const { isExpired: isSessionExpired } = getSessionExpiration(state);
 
-    if (isNativeAuthTokenExpired) {
+    if (isSessionExpired) {
+      this.stop();
       const provider = getAccountProvider();
-      provider.logout();
+      this.logoutProvider(provider);
     } else {
       this.addPlannedLogout();
+    }
+  };
+
+  private readonly logoutProvider = (provider: {
+    logout: (options?: LogoutPropsType) => Promise<boolean>;
+  }) => {
+    const onError = (error: unknown) =>
+      console.error('Failed logging out the session', error);
+
+    try {
+      provider
+        .logout({
+          shouldBroadcastLogoutAcrossTabs: true,
+          clearLocalSessionFirst: true
+        })
+        ?.catch?.(onError);
+    } catch (error) {
+      onError(error);
     }
   };
 
@@ -63,44 +86,71 @@ export class LogoutManager {
 
   private readonly shouldStart = (): boolean => {
     const state = this.store.getState();
-    const tokenLogin = tokenLoginSelector(state);
     const isLoggedIn = isLoggedInSelector(state);
-    return Boolean(tokenLogin?.nativeAuthToken && isLoggedIn);
+
+    if (!isLoggedIn) {
+      return false;
+    }
+
+    const { enforceSessionExpiry } = getFlagsConfig();
+
+    if (enforceSessionExpiry) {
+      return true;
+    }
+
+    const tokenLogin = tokenLoginSelector(state);
+
+    if (!tokenLogin?.nativeAuthToken) {
+      warnInsecureDefault(
+        'enforceSessionExpiry',
+        'This session has no nativeAuth token, so no expiry is scheduled for it. ' +
+          'The provider session stays usable until the user logs out explicitly.'
+      );
+      return false;
+    }
+
+    return true;
   };
 
   private addPlannedLogout = () => {
     const provider = getAccountProvider();
     const address = addressSelector(this.store.getState());
-    const isWebviewLogin = provider.getType() === ProviderTypeEnum.webview;
+    const isWebviewLogin =
+      provider.getType() === ProviderTypeEnum.webview &&
+      provider.isInitialized();
 
     // prevent unexpected logout if webview login
     if (!address || isWebviewLogin) {
+      this.stop();
       return;
     }
 
-    this.addLogoutWarning();
-
-    const tokenLogin = tokenLoginSelector(this.store.getState());
-
-    const { secondsUntilExpires, expiresAt } = getTokenExpiration(
-      tokenLogin?.nativeAuthToken
+    const { secondsUntilExpires, expiresAt } = getSessionExpiration(
+      this.store.getState()
     );
+
+    const plannedLogoutKey = `${address}_${expiresAt}`;
+
+    if (this.plannedLogoutKey === plannedLogoutKey) {
+      return;
+    }
+
+    // Timers of a previous session must not fire in this one
+    this.stop();
+    this.addLogoutWarning();
 
     // Handle the actual logout functionality.
     const secondsUntilExpiresBN = new BigNumber(String(secondsUntilExpires));
-    const plannedLogoutKey = `${address}_${expiresAt}`;
-    const plannedLogoutSet = this.plannedLogoutKey === plannedLogoutKey;
 
     const isValidInterval =
       secondsUntilExpires && secondsUntilExpiresBN.isGreaterThan(0);
 
-    if (!isValidInterval || plannedLogoutSet) {
+    if (!isValidInterval) {
       return;
     }
 
     this.plannedLogoutKey = plannedLogoutKey;
 
-    clearTimeout(this.plannedLogoutTimeoutRef ?? 0);
     const millisecondsUntilLogout = secondsUntilExpiresBN.times(1000);
 
     this.actualLogoutTimeoutRef = setTimeout(() => {
@@ -115,7 +165,11 @@ export class LogoutManager {
     }, millisecondsUntilLogout.toNumber() - 3000);
 
     this.plannedLogoutTimeoutRef = setTimeout(() => {
-      provider.logout();
+      if (!isLoggedInSelector(this.store.getState())) {
+        return;
+      }
+
+      this.logoutProvider(provider);
       this.plannedLogoutTimeoutRef = null;
       this.plannedLogoutKey = null;
     }, millisecondsUntilLogout.toNumber());
@@ -127,14 +181,10 @@ export class LogoutManager {
     }
 
     const nativeAuthConfig = nativeAuthConfigSelector(this.store.getState());
-    const tokenLogin = tokenLoginSelector(this.store.getState());
 
-    const { secondsUntilExpires } = getTokenExpiration(
-      tokenLogin?.nativeAuthToken
-    );
+    const { secondsUntilExpires } = getSessionExpiration(this.store.getState());
 
     const secondsUntilExpiresBN = new BigNumber(String(secondsUntilExpires));
-    const millisecondsUntilLogout = secondsUntilExpiresBN.times(1000);
 
     if (
       !secondsUntilExpires ||
@@ -155,10 +205,6 @@ export class LogoutManager {
       .times(1000)
       .minus(logoutWarningOffsetMilliseconds);
 
-    const readableMinutesUntilLogout = getHumanReadableTokenExpirationTime(
-      millisecondsUntilLogout.toNumber()
-    );
-
     const timeoutUntilLogoutWarning =
       millisecondsUntilLogoutWarning.isLessThanOrEqualTo(0)
         ? 0
@@ -167,12 +213,20 @@ export class LogoutManager {
     clearTimeout(this.warningLogoutTimeoutRef ?? 0);
 
     this.warningLogoutTimeoutRef = setTimeout(() => {
+      const { secondsUntilExpires: secondsLeft = 0 } = getSessionExpiration(
+        this.store.getState()
+      );
+
+      const readableTimeUntilLogout = getHumanReadableTokenExpirationTime(
+        Math.max(secondsLeft, 0) * 1000
+      );
+
       ToastManager.getInstance().createCustomToast({
         toastId: 'native-auth-expired',
         iconClassName: 'mvx-toast-warning',
         title: 'Session Expiration Warning',
         icon: IconNamesEnum.hourglass,
-        message: `Your session will expire in ${readableMinutesUntilLogout}!`
+        message: `Your session will expire in ${readableTimeUntilLogout}!`
       });
       this.warningLogoutTimeoutRef = null;
     }, timeoutUntilLogoutWarning);

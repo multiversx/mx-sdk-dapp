@@ -11,7 +11,8 @@ const mockWebviewProvider = {
   isInitialized: jest.fn(),
   signTransactions: jest.fn(),
   signMessage: jest.fn(),
-  cancelAction: jest.fn()
+  cancelAction: jest.fn(),
+  getAccount: jest.fn()
 };
 
 jest.mock('@multiversx/sdk-webview-provider/out/WebviewProvider', () => ({
@@ -32,19 +33,32 @@ jest.mock('constants/window.constants', () => {
   };
 });
 
+const mockClearSdkDappStorage = jest.fn();
+const mockClearLocalSession = jest.fn();
+
+jest.mock('providers/DappProvider/helpers/logout/logout', () => ({
+  clearLocalSession: () => mockClearLocalSession()
+}));
+
+jest.mock('store/storage/clearSdkDappStorage', () => ({
+  clearSdkDappStorage: (...args: unknown[]) => mockClearSdkDappStorage(...args)
+}));
+
+const mockProviderSettings = jest.fn();
+
+jest.mock('store/selectors/configSelectors', () => ({
+  providerSettingsSelector: () => mockProviderSettings()
+}));
+
 const { WebviewProvider } = jest.requireMock(
   '@multiversx/sdk-webview-provider/out/WebviewProvider'
 ) as {
   WebviewProvider: { getInstance: jest.Mock };
 };
 
-const { safeWindow: mockSafeWindow, version: mockedVersion } = jest.requireMock(
+const { version: mockedVersion } = jest.requireMock(
   'constants/window.constants'
 ) as {
-  safeWindow: {
-    localStorage: { clear: jest.Mock };
-    sessionStorage: { clear: jest.Mock };
-  };
   version: string;
 };
 
@@ -63,6 +77,7 @@ describe('WebviewProviderStrategy tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    mockProviderSettings.mockReturnValue(null);
     mockWebviewProvider.init.mockResolvedValue(true);
     mockWebviewProvider.logout.mockResolvedValue(true);
     mockWebviewProvider.isInitialized.mockReturnValue(false);
@@ -72,7 +87,7 @@ describe('WebviewProviderStrategy tests', () => {
     mockWebviewProvider.signMessage.mockResolvedValue('signed-message');
   });
 
-  it('creates provider instance with reset callback that clears storage', async () => {
+  it('creates provider instance with reset callback that clears only sdk-dapp storage', async () => {
     const strategy = createStrategy();
 
     expect(strategy).toBeDefined();
@@ -85,11 +100,48 @@ describe('WebviewProviderStrategy tests', () => {
     const { resetStateCallback } = WebviewProvider.getInstance.mock.calls[0][0];
     resetStateCallback();
 
-    expect(mockSafeWindow.localStorage.clear).toHaveBeenCalled();
-    expect(mockSafeWindow.sessionStorage.clear).toHaveBeenCalled();
+    expect(mockClearLocalSession).toHaveBeenCalled();
+    expect(mockClearSdkDappStorage).toHaveBeenCalledWith({
+      clearAllStorage: undefined
+    });
     expect(typeof (strategy as any)._login).toBe('function');
     await (strategy as any)._login?.({ token: 'abc' });
     expect(mockWebviewProvider.login).toHaveBeenCalledWith({ token: 'abc' });
+  });
+
+  it('wipes all storage when the dApp opts in, even after the provider was created', () => {
+    createStrategy();
+    mockProviderSettings.mockReturnValue({
+      clearAllStorageOnWebviewLogout: true
+    });
+
+    const { resetStateCallback } = WebviewProvider.getInstance.mock.calls[0][0];
+    resetStateCallback();
+
+    expect(mockClearSdkDappStorage).toHaveBeenCalledWith({
+      clearAllStorage: true
+    });
+  });
+
+  it('passes the configured parent origins to the provider', () => {
+    mockProviderSettings.mockReturnValue({
+      webviewParentOrigins: ['https://host.example.com']
+    });
+
+    createStrategy();
+
+    expect(WebviewProvider.getInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowedOrigins: ['https://host.example.com']
+      })
+    );
+  });
+
+  it('allows any parent origin when none are configured', () => {
+    createStrategy();
+
+    const [[options]] = WebviewProvider.getInstance.mock.calls;
+    expect(options.allowedOrigins).toBeUndefined();
   });
 
   it('initializes provider and sets account when address provided', async () => {
@@ -127,10 +179,20 @@ describe('WebviewProviderStrategy tests', () => {
     expect(strategy.getType()).toBe(ProviderTypeEnum.webview);
   });
 
-  it('getAddress throws because method not implemented', () => {
+  it('getAddress returns the logged in account address', async () => {
+    mockWebviewProvider.getAccount.mockReturnValue({
+      address: account.address
+    });
     const strategy = new WebviewProviderStrategy();
 
-    expect(() => strategy.getAddress()).toThrow('Method not implemented.');
+    await expect(strategy.getAddress()).resolves.toBe(account.address);
+  });
+
+  it('getAddress falls back to the address it was created with', async () => {
+    mockWebviewProvider.getAccount.mockReturnValue(null);
+    const strategy = new WebviewProviderStrategy({ address: account.address });
+
+    await expect(strategy.getAddress()).resolves.toBe(account.address);
   });
 
   it('setAccount delegates to provider', () => {

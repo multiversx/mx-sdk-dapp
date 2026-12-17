@@ -7,7 +7,9 @@ import {
   RequestPayloadType
 } from 'lib/sdkWebWalletCrossWindowProvider';
 import { getAccountProvider } from 'providers/helpers/accountProvider';
+import { createHandshakeSession } from 'providers/strategies/WebviewProviderStrategy/WebviewClient/helpers/createHandshakeSession';
 import { accountSelector } from 'store/selectors/accountSelectors';
+import { networkSelector } from 'store/selectors/networkSelectors';
 import { getStore } from 'store/store';
 import {
   isLoginTokenMessage,
@@ -39,10 +41,16 @@ export type WebviewClientPropsType = {
 
 export class WebviewClient {
   private readonly handlers: Map<string, MessageHandler> = new Map();
-  private readonly store = getStore();
-  private isLoginInitiated = false;
+  private get store() {
+    return getStore();
+  }
+
+  // child frames whose login is waiting for the host's signature
+  private readonly pendingLogins = new Set<MessageEventSource>();
   private readonly handleLoginCancelled: () => Promise<void>;
   private readonly allowedOrigins: Set<string>;
+  // login and signing requests are handled one at a time
+  private pendingRequest: Promise<unknown> = Promise.resolve();
 
   constructor({ onLoginCancelled, allowedOrigins }: WebviewClientPropsType) {
     this.handleMessage = this.handleMessage.bind(this);
@@ -86,12 +94,75 @@ export class WebviewClient {
     }
   }
 
+  // Embedded dApps cancel through the trusted-sender path; these are the wallets
+  private getWalletOrigins(): Set<string> {
+    const origins = new Set<string>();
+
+    const { walletAddress, iframeWalletAddress } = networkSelector(
+      this.store.getState()
+    );
+
+    [walletAddress, iframeWalletAddress].forEach((walletUrl) => {
+      if (!walletUrl) {
+        return;
+      }
+
+      try {
+        origins.add(new URL(walletUrl).origin);
+      } catch {
+        // a malformed wallet url simply contributes no origin
+      }
+    });
+
+    return origins;
+  }
+
+  // the extension posts from this page; a web wallet from a window this page opened or embeds
+  private isWalletCancel(event: MessageEvent) {
+    try {
+      const source = event.source as Window | null;
+
+      if (!source) {
+        return false;
+      }
+
+      if (source === safeWindow) {
+        return event.origin === safeWindow.location?.origin;
+      }
+
+      const isWalletWindow =
+        source.opener === safeWindow || source.parent === safeWindow;
+
+      return isWalletWindow && this.getWalletOrigins().has(event.origin);
+    } catch {
+      return false;
+    }
+  }
+
+  private resolveTargetOrigin(event: MessageEvent): string | null {
+    return this.allowedOrigins.has(event.origin) ? event.origin : null;
+  }
+
+  private respond(event: MessageEvent, response: unknown) {
+    const targetOrigin = this.resolveTargetOrigin(event);
+
+    if (!targetOrigin) {
+      console.warn(
+        `WebviewClient: refused to respond to untrusted origin "${event.origin}"`
+      );
+      return;
+    }
+
+    event.source?.postMessage(response, { targetOrigin });
+  }
+
   private async handleMessage(event: MessageEvent<MessageType>) {
     const type = event.data?.type;
 
     const isWalletCancelMessage =
-      type === WindowProviderResponseEnums.cancelResponse ||
-      type === 'cancelAction';
+      (type === WindowProviderResponseEnums.cancelResponse ||
+        type === 'cancelAction') &&
+      this.isWalletCancel(event);
 
     if (!isWalletCancelMessage && !this.isTrustedSender(event)) {
       const isKnownRequest =
@@ -117,18 +188,22 @@ export class WebviewClient {
       case WindowProviderRequestEnums.finalizeHandshakeRequest:
         this.handshake({ event });
         break;
-      case WindowProviderRequestEnums.signMessageRequest:
-        this.signMessage({ event, payload: event.data.payload });
+      case WindowProviderRequestEnums.signMessageRequest: {
+        const { payload } = event.data;
+        this.enqueue(() => this.signMessage({ event, payload }));
         break;
-      case WindowProviderRequestEnums.loginRequest:
-        this.login({ event, payload: event.data.payload });
+      }
+      case WindowProviderRequestEnums.loginRequest: {
+        const { payload } = event.data;
+        this.enqueue(() => this.login({ event, payload }));
         break;
+      }
       case WindowProviderRequestEnums.signTransactionsRequest:
-        this.signTransactions({ event });
+        this.enqueue(() => this.signTransactions({ event }));
         break;
       case WindowProviderResponseEnums.cancelResponse: // sent by web-wallet CrossWindow provider
       case 'cancelAction': // sent by Extension provider
-        if (this.isLoginInitiated) {
+        if (this.pendingLogins.size > 0) {
           await this.handleLoginCancelled();
         }
         break;
@@ -137,13 +212,19 @@ export class WebviewClient {
     }
   }
 
+  private enqueue(request: () => Promise<void>) {
+    const next = this.pendingRequest.then(request, request);
+    this.pendingRequest = next.catch(() => undefined);
+    return next;
+  }
+
   private async login({
     event,
     payload
   }: MessageEventType & { payload: RequestPayloadType['LOGIN_REQUEST'] }) {
     const loginToken = payload?.token;
 
-    if (!loginToken) {
+    if (!loginToken || typeof loginToken !== 'string') {
       return;
     }
 
@@ -155,17 +236,18 @@ export class WebviewClient {
     if (
       !isLoginTokenMessageForOrigin({ address, message, origin: event.origin })
     ) {
-      event.source?.postMessage(
-        {
-          type: WindowProviderResponseEnums.loginResponse,
-          payload: { error: LOGIN_TOKEN_ORIGIN_MISMATCH_ERROR }
-        },
-        { targetOrigin: event.origin }
-      );
+      this.respond(event, {
+        type: WindowProviderResponseEnums.loginResponse,
+        payload: { error: LOGIN_TOKEN_ORIGIN_MISMATCH_ERROR }
+      });
       return;
     }
 
-    this.isLoginInitiated = true;
+    const loginSource = event.source;
+
+    if (loginSource) {
+      this.pendingLogins.add(loginSource);
+    }
 
     try {
       const provider = getAccountProvider();
@@ -178,44 +260,37 @@ export class WebviewClient {
       const signedMessage = await provider.signMessage(messageToSign);
       const signature = signedMessage?.signature ?? '';
 
-      event.source?.postMessage(
-        {
-          type: WindowProviderResponseEnums.loginResponse,
-          payload: {
-            data: {
-              address,
-              signature: Buffer.from(signature).toString('hex')
-            }
+      this.respond(event, {
+        type: WindowProviderResponseEnums.loginResponse,
+        payload: {
+          data: {
+            address,
+            signature: Buffer.from(signature).toString('hex')
           }
-        },
-        { targetOrigin: event.origin }
-      );
+        }
+      });
     } catch {
-      if (this.isLoginInitiated) {
+      if (loginSource && this.pendingLogins.has(loginSource)) {
         await this.handleLoginCancelled();
-        event.source?.postMessage(
-          {
-            type: WindowProviderResponseEnums.cancelResponse,
-            payload: null
-          },
-          { targetOrigin: event.origin }
-        );
+        this.respond(event, {
+          type: WindowProviderResponseEnums.cancelResponse,
+          payload: null
+        });
       }
     } finally {
-      this.isLoginInitiated = false;
+      if (loginSource) {
+        this.pendingLogins.delete(loginSource);
+      }
     }
   }
 
   private handshake({ event }: MessageEventType) {
-    const handshakeSession = Date.now().toString();
+    const handshakeSession = createHandshakeSession();
 
-    event.source?.postMessage(
-      {
-        type: WindowProviderResponseEnums.finalizeHandshakeResponse,
-        payload: { data: handshakeSession }
-      },
-      { targetOrigin: event.origin }
-    );
+    this.respond(event, {
+      type: WindowProviderResponseEnums.finalizeHandshakeResponse,
+      payload: { data: handshakeSession }
+    });
   }
 
   private async signMessage({
@@ -225,19 +300,24 @@ export class WebviewClient {
     payload: RequestPayloadType['SIGN_MESSAGE_REQUEST'];
   }) {
     const { address } = accountSelector(this.store.getState());
-    const { message } = payload;
+    const message = payload?.message;
+
+    if (typeof message !== 'string') {
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signMessageResponse,
+        payload: { error: 'Could not sign message' }
+      });
+      return;
+    }
 
     if (
-      isLoginTokenMessage(message) &&
+      isLoginTokenMessage(message, address) &&
       !isLoginTokenMessageForOrigin({ address, message, origin: event.origin })
     ) {
-      event.source?.postMessage(
-        {
-          type: WindowProviderResponseEnums.signMessageResponse,
-          payload: { error: LOGIN_TOKEN_ORIGIN_MISMATCH_ERROR }
-        },
-        { targetOrigin: event.origin }
-      );
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signMessageResponse,
+        payload: { error: LOGIN_TOKEN_ORIGIN_MISMATCH_ERROR }
+      });
       return;
     }
 
@@ -251,20 +331,21 @@ export class WebviewClient {
       const signedMessage = await provider.signMessage(messageToSign);
       const signature = signedMessage?.signature ?? '';
 
-      event.source?.postMessage(
-        {
-          type: WindowProviderResponseEnums.signMessageResponse,
-          payload: {
-            data: {
-              signature: Buffer.from(signature).toString('hex'),
-              status: 'signed'
-            }
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signMessageResponse,
+        payload: {
+          data: {
+            signature: Buffer.from(signature).toString('hex'),
+            status: 'signed'
           }
-        },
-        { targetOrigin: event.origin }
-      );
-    } catch {
-      throw new Error('Could not sign message');
+        }
+      });
+    } catch (error) {
+      console.error('Could not sign message', error);
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signMessageResponse,
+        payload: { error: 'Could not sign message' }
+      });
     }
   }
 
@@ -281,18 +362,22 @@ export class WebviewClient {
         Transaction.newFromPlainObject(plainTransactionObject)
       );
 
-      const signedTx = await provider.signTransactions(transactions);
-      event.source?.postMessage(
-        {
-          type: WindowProviderResponseEnums.signTransactionsResponse,
-          payload: {
-            data: signedTx.map((tx) => tx.toPlainObject())
-          }
-        },
-        { targetOrigin: event.origin }
-      );
-    } catch {
-      throw new Error('Could not sign transactions');
+      // the signing panel shows the embedded dApp as the one asking
+      const signedTx = await provider.signTransactions(transactions, {
+        origin: event.origin
+      });
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signTransactionsResponse,
+        payload: {
+          data: signedTx.map((tx) => tx.toPlainObject())
+        }
+      });
+    } catch (error) {
+      console.error('Could not sign transactions', error);
+      this.respond(event, {
+        type: WindowProviderResponseEnums.signTransactionsResponse,
+        payload: { error: 'Could not sign transactions' }
+      });
     }
   }
 }

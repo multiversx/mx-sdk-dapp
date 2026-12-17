@@ -17,12 +17,15 @@ export interface MultiSignTransactionType {
   transactionIndex: number;
   transaction: Transaction;
   needsSigning: boolean;
+  // token transferred on this screen, parsed from this transaction only
+  tokenInfo?: TransactionDataTokenType;
+  // the data calls a token transfer function whose arguments could not be read
+  hasUndecodedTransfer?: boolean;
 }
 
 interface MultiEsdtType {
   type:
-    | TransactionTypesEnum.esdtTransaction
-    | TransactionTypesEnum.nftTransaction;
+    TransactionTypesEnum.esdtTransaction | TransactionTypesEnum.nftTransaction;
   receiver: string;
   token?: string;
   nonce?: string;
@@ -51,8 +54,7 @@ export interface TransactionDataTokenType {
 }
 
 export type TransactionsDataTokensType =
-  | Record<string, TransactionDataTokenType>
-  | undefined;
+  Record<string, TransactionDataTokenType> | undefined;
 
 export type TrackedTransactionResultType = SignedTransactionType & {
   invalidTransaction: boolean;

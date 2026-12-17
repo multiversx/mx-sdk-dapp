@@ -1,8 +1,8 @@
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { CrossWindowProvider } from 'lib/sdkWebWalletCrossWindowProvider';
 import { SignTransactionsOptionsType } from 'providers/DappProvider/helpers/signTransactions/signTransactionsWithProvider';
+import { finalizeSignedTransactions } from 'providers/strategies/helpers/signTransactions/helpers/finalizeSignedTransactions';
 import {
   ProviderTypeEnum,
   ProviderType
@@ -43,6 +43,8 @@ export class CrossWindowProviderStrategy extends BaseProviderStrategy {
 
     if (this.address) {
       this.provider.setAddress(this.address);
+    } else {
+      this.provider.setAccount({ address: '' });
     }
 
     return isProviderInitialized;
@@ -78,19 +80,19 @@ export class CrossWindowProviderStrategy extends BaseProviderStrategy {
 
   signTransactions = async (
     transactions: Transaction[],
-    _options?: SignTransactionsOptionsType
+    options?: SignTransactionsOptionsType
   ) => {
     if (!this.provider) {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { onClose, manager } = await this.initSignState();
+    const { onClose, manager } = await this.initSignState(options);
 
     try {
       const signedTransactions: Transaction[] =
         (await this.provider.signTransactions(transactions)) ?? [];
 
-      return signedTransactions;
+      return await finalizeSignedTransactions({ signedTransactions, options });
     } catch (error) {
       await onClose({ shouldCancelAction: true });
 
@@ -109,7 +111,7 @@ export class CrossWindowProviderStrategy extends BaseProviderStrategy {
       message,
       handleSignMessage: this.provider.signMessage.bind(this.provider),
       cancelAction: this.cancelAction,
-      providerType: providerLabels.crossWindow
+      providerType: ProviderTypeEnum.crossWindow
     });
 
     return signedMessage;

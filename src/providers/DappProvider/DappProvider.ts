@@ -1,10 +1,13 @@
 import { Message, Transaction } from 'lib/sdkCore';
 import { LogoutManager } from 'managers/LogoutManager/LogoutManager';
+import {
+  logout,
+  LogoutPropsType
+} from 'providers/DappProvider/helpers/logout/logout';
 import { setAccountProvider } from 'providers/helpers/accountProvider';
 import { setProviderType } from 'store/actions/loginInfo/loginInfoActions';
 import { IProvider } from '../types/providerFactory.types';
 import { login } from './helpers/login/login';
-import { logout } from './helpers/logout/logout';
 import { handleSignError } from './helpers/signErrors/handleSignError';
 import { signMessageWithProvider } from './helpers/signMessage/signMessageWithProvider';
 import {
@@ -26,6 +29,11 @@ export class DappProvider {
 
   async login(options?: { token?: string }) {
     const data = await login(this.provider, options);
+
+    if (!data) {
+      return data;
+    }
+
     setProviderType(this.provider.getType());
     setAccountProvider(this);
     LogoutManager.getInstance().init();
@@ -37,7 +45,7 @@ export class DappProvider {
   }
 
   async logout(
-    options = {
+    options: LogoutPropsType = {
       shouldBroadcastLogoutAcrossTabs: true
     }
   ): Promise<boolean> {
@@ -48,11 +56,11 @@ export class DappProvider {
 
     this._isLoggingOut = true;
 
-    const isLoggedOut = await logout({ provider: this.provider, options });
-
-    this._isLoggingOut = false;
-
-    return isLoggedOut;
+    try {
+      return await logout({ provider: this.provider, options });
+    } finally {
+      this._isLoggingOut = false;
+    }
   }
 
   getType() {

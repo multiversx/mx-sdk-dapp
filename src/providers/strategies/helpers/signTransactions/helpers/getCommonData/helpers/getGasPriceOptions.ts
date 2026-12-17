@@ -5,6 +5,9 @@ import { IPlainTransactionObject } from 'lib/sdkCore';
 import { NetworkType } from 'types/network.types';
 import { getRecommendedGasPrice } from './getRecommendedGasPrice';
 
+// upper bound for the Fast and Faster options, relative to Standard (at least the network minimum)
+const MAX_GAS_PRICE_MULTIPLIER = 30;
+
 type GetGasPriceOptionsParamsType = {
   shard?: number;
   gasStationMetadata: NetworkType['gasStationMetadata'];
@@ -57,22 +60,32 @@ export const getGasPriceOptions = ({
     }
   ];
 
-  const defaultFastGasPrice = new BigNumber(standardGasPrice)
-    .times(1.05)
-    .toNumber();
+  const standard = new BigNumber(standardGasPrice);
+  const maxGasPrice = BigNumber.max(standard, GAS_PRICE).times(
+    MAX_GAS_PRICE_MULTIPLIER
+  );
+
+  // a gas price is an integer; a fraction cannot be put in a transaction
+  const getOption = (gasPrice: number, multiplier: number) => {
+    const recommended = new BigNumber(gasPrice);
+    const minimum = standard.times(multiplier);
+
+    return BigNumber.min(
+      recommended.isFinite() ? BigNumber.max(recommended, minimum) : minimum,
+      maxGasPrice
+    )
+      .integerValue(BigNumber.ROUND_CEIL)
+      .toNumber();
+  };
 
   gasPriceOptions.push({
     label: 'Fast',
-    value: BigNumber.max(fastGasPrice, defaultFastGasPrice).toNumber()
+    value: getOption(fastGasPrice, 1.05)
   });
-
-  const defaultFasterGasPrice = new BigNumber(standardGasPrice)
-    .times(1.1)
-    .toNumber();
 
   gasPriceOptions.push({
     label: 'Faster',
-    value: BigNumber.max(fasterGasPrice, defaultFasterGasPrice).toNumber()
+    value: getOption(fasterGasPrice, 1.1)
   });
 
   return gasPriceOptions;

@@ -16,6 +16,7 @@ import {
   BatchTransactionsWSResponseType,
   WebsocketTransactionEventsEnum
 } from 'types/websocket.types';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 
 const TIMEOUT = 3_000;
 const RECONNECTION_ATTEMPTS = 3;
@@ -29,6 +30,7 @@ const TRANSACTION_PENDING_RESULTS_EVENT =
 const CONNECT = 'connect';
 const CONNECT_ERROR = 'connect_error';
 const DISCONNECT = 'disconnect';
+const RECONNECT_FAILED = 'reconnect_failed';
 
 type TimeoutType = ReturnType<typeof setTimeout> | null;
 
@@ -70,11 +72,11 @@ export async function initializeWebsocketConnection(address: string) {
         return;
       }
 
-      // `transactionCompleted` wins over `transactionPendingResults`
-      const isCompleted =
-        eventName === WebsocketTransactionEventsEnum.transactionCompleted;
+      // `transactionPendingResults` does not resolve a transaction, the others do
+      const isPendingResults =
+        eventName === WebsocketTransactionEventsEnum.transactionPendingResults;
 
-      if (isCompleted || pendingTransactionHashes.size === 0) {
+      if (!isPendingResults || pendingTransactionHashes.size === 0) {
         pendingTransactionEventName = eventName;
       }
 
@@ -145,7 +147,7 @@ export async function initializeWebsocketConnection(address: string) {
     try {
       websocketUrl = customWebsocketUrl ?? (await getWebsocketUrl(apiAddress));
     } catch (error) {
-      console.error('Failed to get websocket url:', error);
+      console.error('Failed to get websocket url:', getErrorLogDetails(error));
       updateSocketStatus(WebsocketConnectionStatusEnum.NOT_INITIALIZED);
       throw error;
     }
@@ -195,6 +197,11 @@ export async function initializeWebsocketConnection(address: string) {
     websocketConnection.instance.on(DISCONNECT, (reason) => {
       console.warn('Websocket disconnected: ', reason);
       updateSocketStatus(WebsocketConnectionStatusEnum.PENDING);
+    });
+
+    // Reconnection attempts exhausted: allow a later call to connect again
+    websocketConnection.instance.io?.on?.(RECONNECT_FAILED, () => {
+      updateSocketStatus(WebsocketConnectionStatusEnum.NOT_INITIALIZED);
     });
   };
 

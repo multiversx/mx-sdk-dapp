@@ -8,8 +8,10 @@ import { getAccount } from 'methods/account/getAccount';
 import { getEgldLabel } from 'methods/network/getEgldLabel';
 import { SignTransactionsOptionsType } from 'providers/DappProvider/helpers/signTransactions/signTransactionsWithProvider';
 import { cancelCrossWindowAction } from 'providers/helpers/cancelCrossWindowAction';
+import { finalizeSignedTransactions } from 'providers/strategies/helpers/signTransactions/helpers/finalizeSignedTransactions';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { setIsSidePanelOpen } from 'store/actions/ui/uiActions';
+import { signerAddressSelector } from 'store/selectors/accountSelectors';
 import { providerSettingsSelector } from 'store/selectors/configSelectors';
 import { networkSelector } from 'store/selectors/networkSelectors';
 import { getState } from 'store/store';
@@ -25,16 +27,71 @@ type SignTransactionsParamsType = {
   options?: SignTransactionsOptionsType;
 };
 
+// the signing panel is shared, so its sessions run one after another
+let panelSession: Promise<unknown> = Promise.resolve();
+
+const runInPanelSession = <T>(session: () => Promise<T>): Promise<T> => {
+  const result = panelSession.then(session, session);
+  panelSession = result.catch(() => undefined);
+  return result;
+};
+
 export async function signTransactions({
   transactions = [],
   handleSign,
   guardTransactions = getGuardedTransactions,
   options
 }: SignTransactionsParamsType): Promise<Transaction[]> {
-  const { address, shard, username } = getAccount();
-  const network = networkSelector(getState());
+  if (transactions.length === 0) {
+    return [];
+  }
+
   const providerConfig = providerSettingsSelector(getState());
 
+  const isSigningUiSkipped =
+    options?.skipSigningUi === true ||
+    providerConfig?.isSigningUiEnabled === false;
+
+  if (isSigningUiSkipped) {
+    // Mark signing as in progress so idle state manager doesn't interfere
+    setIsSidePanelOpen(true);
+
+    try {
+      const signedTransactions: Transaction[] = [];
+
+      for (const transaction of transactions) {
+        const [signedTransaction] = (await handleSign([transaction])) ?? [];
+
+        if (signedTransaction) {
+          signedTransactions.push(signedTransaction);
+        }
+      }
+
+      return await finalizeSignedTransactions({
+        signedTransactions,
+        options,
+        guardTransactions
+      });
+    } finally {
+      setIsSidePanelOpen(false);
+    }
+  }
+
+  return runInPanelSession(() =>
+    signWithPanel({ transactions, handleSign, guardTransactions, options })
+  );
+}
+
+async function signWithPanel({
+  transactions,
+  handleSign,
+  guardTransactions,
+  options
+}: Required<Omit<SignTransactionsParamsType, 'options'>> &
+  Pick<SignTransactionsParamsType, 'options'>): Promise<Transaction[]> {
+  const { address, shard, username } = getAccount();
+  const signerAddress = signerAddressSelector(getState());
+  const network = networkSelector(getState());
   const egldLabel = getEgldLabel();
 
   const { allTransactions, parsedTransactionsByDataField } =
@@ -42,78 +99,61 @@ export async function signTransactions({
 
   const signedIndexes: number[] = [];
 
-  if (providerConfig?.isSigningUiEnabled === false) {
-    // Mark signing as in progress so idle state manager doesn't interfere
-    setIsSidePanelOpen(true);
-
-    try {
-      const signedTransactions: Transaction[] = [];
-
-      for (const item of allTransactions) {
-        const signedTxs = await handleSign([item.transaction]);
-        if (signedTxs && signedTxs.length > 0) {
-          signedTransactions.push(signedTxs[0]);
-        }
-      }
-
-      const optionallyGuardedTransactions = options?.skipGuardian
-        ? signedTransactions
-        : await guardTransactions(signedTransactions);
-
-      return optionallyGuardedTransactions;
-    } finally {
-      setIsSidePanelOpen(false);
-    }
-  }
-
   const manager = SignTransactionsStateManager.getInstance();
   await manager.openUI();
 
-  if (!manager) {
-    throw new Error('Unable to establish connection with sign screens');
-  }
-
-  const handleCancel = async () => {
-    await cancelCrossWindowAction();
-    manager.closeUI();
-  };
-
-  manager.subscribeToEventBus(SignEventsEnum.CLOSE, handleCancel);
-
-  return new Promise<Transaction[]>(async (resolve, reject) => {
+  return new Promise<Transaction[]>((resolve, reject) => {
     const signedTransactions: Transaction[] = [];
-    const economics = await getEconomics({ baseURL: network.apiAddress });
-
-    manager.notifyDataUpdate();
-
-    manager.initializeGasPriceMap(allTransactions.map((tx) => tx.transaction));
-    const price = economics?.price;
-
+    let price: number | undefined;
     let currentScreenIndex = 0;
+    let screenRequest = 0;
+    let isSettled = false;
+    // the panel can send events while the provider is still signing
+    let isSigning = false;
+
+    const fail = (error: unknown) => {
+      if (isSettled) {
+        return;
+      }
+
+      isSettled = true;
+      manager.closeUI();
+      reject(error);
+    };
+
+    const getScreenCommonData = () => {
+      const { transaction } = allTransactions[currentScreenIndex];
+
+      return getCommonData({
+        allTransactions,
+        currentScreenIndex,
+        egldLabel,
+        network,
+        gasPriceData: manager.getGasPriceData(transaction),
+        price,
+        address,
+        signerAddress,
+        origin: options?.origin,
+        username,
+        shard,
+        signedIndexes,
+        parsedTransactionsByDataField
+      });
+    };
 
     const updateScreen = async () => {
-      const currentTransaction = allTransactions[currentScreenIndex];
-      const transaction = currentTransaction?.transaction;
-
-      const currentNonce = Number(transaction.nonce);
+      const request = ++screenRequest;
 
       try {
         manager.updateIsLoading(true);
 
         const { commonData, tokenTransaction, fungibleTransaction } =
-          await getCommonData({
-            allTransactions,
-            currentScreenIndex,
-            egldLabel,
-            network,
-            gasPriceData: manager.getGasPriceOptionMap[currentNonce],
-            price,
-            address,
-            username,
-            shard,
-            signedIndexes,
-            parsedTransactionsByDataField
-          });
+          await getScreenCommonData();
+
+        // a later screen change or the end of the session replaced this request
+        if (request !== screenRequest || isSettled) {
+          return;
+        }
 
         if (tokenTransaction) {
           manager.updateTokenTransaction(tokenTransaction);
@@ -126,7 +166,7 @@ export async function signTransactions({
           );
         }
 
-        manager.updateCommonData(commonData);
+        manager.setScreenCommonData(commonData);
       } catch (error) {
         console.error(
           `Error fetching common data for transaction at index ${currentScreenIndex}:`,
@@ -135,136 +175,180 @@ export async function signTransactions({
 
         throw error;
       } finally {
-        manager.updateIsLoading(false);
+        if (request === screenRequest && !isSettled) {
+          manager.updateIsLoading(false);
+        }
       }
     };
 
     const onBack = () => {
+      if (isSigning) {
+        return;
+      }
+
       if (currentScreenIndex > 0) {
         currentScreenIndex--;
-        updateScreen();
+        updateScreen().catch(fail);
       }
     };
 
     const onSetGasPriceOption = (gasPriceOption: number = GAS_PRICE) => {
-      const currentTransaction = allTransactions[currentScreenIndex];
-      const transaction = currentTransaction.transaction;
-      const currentNonce = Number(transaction.nonce);
+      if (isSigning) {
+        return;
+      }
 
-      manager.updateGasPriceMap({
-        nonce: currentNonce,
-        gasPriceOption
-      });
+      try {
+        const currentTransaction = allTransactions[currentScreenIndex];
+        const transaction = currentTransaction.transaction;
 
-      const plainTransaction = transaction.toPlainObject();
+        manager.updateGasPriceMap({
+          transaction,
+          gasPriceOption
+        });
 
-      const newTransaction = Transaction.newFromPlainObject({
-        ...plainTransaction,
-        gasPrice: gasPriceOption
-      });
+        const plainTransaction = transaction.toPlainObject();
 
-      const feeData = getFeeData({
-        transaction: newTransaction,
-        price
-      });
+        const newTransaction = Transaction.newFromPlainObject({
+          ...plainTransaction,
+          gasPrice: gasPriceOption
+        });
 
-      const formattedGasPrice = formatAmount({
-        input: gasPriceOption.toString(),
-        decimals: DECIMALS,
-        addCommas: true,
-        digits: DIGITS
-      });
+        const feeData = getFeeData({
+          transaction: newTransaction,
+          price
+        });
 
-      manager.updateCommonData({
-        feeLimit: feeData.feeLimitFormatted,
-        feeInFiatLimit: feeData.feeInFiatLimit,
-        gasPrice: formattedGasPrice,
-        gasPriceOption
-      });
+        const formattedGasPrice = formatAmount({
+          input: gasPriceOption.toString(),
+          decimals: DECIMALS,
+          addCommas: true,
+          digits: DIGITS
+        });
+
+        manager.updateCommonData({
+          feeLimit: feeData.feeLimitFormatted,
+          feeInFiatLimit: feeData.feeInFiatLimit,
+          gasPrice: formattedGasPrice,
+          gasPriceOption
+        });
+      } catch (error) {
+        fail(error);
+      }
     };
 
     const onCancel = async () => {
+      if (isSettled) {
+        return;
+      }
+
+      isSettled = true;
       reject(new Error('Transaction signing cancelled by user'));
-      await cancelCrossWindowAction();
-      manager.closeUI();
+
+      try {
+        await cancelCrossWindowAction();
+      } finally {
+        manager.closeUI();
+      }
+    };
+
+    const goToNextScreen = () => {
+      if (currentScreenIndex < manager.transactionsCount - 1) {
+        currentScreenIndex++;
+        updateScreen().catch(fail);
+      }
     };
 
     const onNext = () => {
-      if (currentScreenIndex < manager.transactionsCount - 1) {
-        currentScreenIndex++;
-        updateScreen();
+      if (isSigning) {
+        return;
+      }
+
+      goToNextScreen();
+    };
+
+    const markSigned = (screenIndex: number) => {
+      if (!signedIndexes.includes(screenIndex)) {
+        signedIndexes.push(screenIndex);
       }
     };
 
-    const onSign = async () => {
-      const currentTransaction = allTransactions[currentScreenIndex];
+    const sign = async () => {
+      const screenIndex = currentScreenIndex;
+      const currentTransaction = allTransactions[screenIndex];
       const transaction = currentTransaction.transaction;
-      const currentNonce = Number(transaction.nonce);
 
-      const { commonData } = await getCommonData({
-        allTransactions,
-        currentScreenIndex,
-        egldLabel,
-        network,
-        gasPriceData: manager.getGasPriceOptionMap[currentNonce],
-        price,
-        address,
-        username,
-        shard,
-        signedIndexes,
-        parsedTransactionsByDataField
-      });
+      const { commonData } = await getScreenCommonData();
 
       if (!commonData.needsSigning) {
-        signedIndexes.push(currentScreenIndex);
-        return onNext();
+        markSigned(screenIndex);
+        return goToNextScreen();
       }
 
       const plainTransaction = transaction.toPlainObject();
-      const txNonce = plainTransaction.nonce;
 
-      const { gasPriceOption } = manager.getGasPriceOptionMap[txNonce];
+      const { gasPriceOption } = manager.getGasPriceData(transaction);
 
       const transactionToSign = Transaction.newFromPlainObject({
         ...plainTransaction,
         gasPrice: gasPriceOption
       });
 
-      try {
-        const signedTxs = await handleSign([transactionToSign]);
-        if (signedTxs) {
-          signedIndexes.push(currentScreenIndex);
-          signedTransactions.push(signedTxs[0]);
-        }
+      const signedTxs = await handleSign([transactionToSign]);
 
-        const isLastScreen = currentScreenIndex === allTransactions.length - 1;
-        const allSignableTransactions = allTransactions.filter(
-          (tx) => tx.needsSigning
-        );
-
-        const areAllTransactionsSigned =
-          signedTransactions.length === allSignableTransactions.length;
-
-        if (isLastScreen && areAllTransactionsSigned) {
-          const finalizedTransactions =
-            (await options?.callback?.(signedTransactions)) ||
-            signedTransactions;
-
-          const optionallyGuardedTransactions = options?.skipGuardian
-            ? finalizedTransactions
-            : await guardTransactions(finalizedTransactions);
-          manager.closeUI();
-          return resolve(optionallyGuardedTransactions);
-        }
-
-        onNext();
-      } catch (error) {
-        manager.closeUI();
-        reject(error);
+      // cancelled while the provider was signing
+      if (isSettled) {
+        return;
       }
+
+      if (signedTxs && !signedIndexes.includes(screenIndex)) {
+        markSigned(screenIndex);
+        signedTransactions.push(signedTxs[0]);
+      }
+
+      const isLastScreen = screenIndex === allTransactions.length - 1;
+      const allSignableTransactions = allTransactions.filter(
+        (tx) => tx.needsSigning
+      );
+
+      const areAllTransactionsSigned =
+        signedTransactions.length === allSignableTransactions.length;
+
+      if (!isLastScreen || !areAllTransactionsSigned) {
+        return goToNextScreen();
+      }
+
+      const finalizedTransactions = await finalizeSignedTransactions({
+        signedTransactions,
+        options,
+        guardTransactions
+      });
+
+      if (isSettled) {
+        return;
+      }
+
+      isSettled = true;
+      manager.closeUI();
+      resolve(finalizedTransactions);
     };
 
-    const eventHandlersMap = new Map([
+    const onSign = () => {
+      if (isSigning) {
+        return;
+      }
+
+      isSigning = true;
+      sign()
+        .catch(fail)
+        .finally(() => {
+          isSigning = false;
+        });
+    };
+
+    // the panel can be closed before the first screen is ready
+    manager.subscribeToEventBus(SignEventsEnum.CLOSE, onCancel);
+
+    const eventHandlersMap = new Map<SignEventsEnum, (...args: any[]) => void>([
       [SignEventsEnum.NEXT, onNext],
       [SignEventsEnum.CONFIRM, onSign],
       [SignEventsEnum.CLOSE, onCancel],
@@ -272,21 +356,30 @@ export async function signTransactions({
       [SignEventsEnum.SET_GAS_PRICE_OPTION, onSetGasPriceOption]
     ]);
 
-    function setupEventListeners() {
+    const run = async () => {
+      const economics = await getEconomics({ baseURL: network.apiAddress });
+      price = economics?.price;
+
+      manager.notifyDataUpdate();
+      manager.initializeGasPriceMap(
+        allTransactions.map((tx) => tx.transaction)
+      );
+
+      manager.clearEventHandlers([
+        SignEventsEnum.NEXT,
+        SignEventsEnum.CONFIRM,
+        SignEventsEnum.CLOSE,
+        SignEventsEnum.BACK,
+        SignEventsEnum.SET_GAS_PRICE_OPTION
+      ]);
+
       for (const [event, handler] of eventHandlersMap) {
         manager.subscribeToEventBus(event, handler);
       }
-    }
 
-    manager.clearEventHandlers([
-      SignEventsEnum.NEXT,
-      SignEventsEnum.CONFIRM,
-      SignEventsEnum.CLOSE,
-      SignEventsEnum.BACK,
-      SignEventsEnum.SET_GAS_PRICE_OPTION
-    ]);
+      await updateScreen();
+    };
 
-    setupEventListeners();
-    await updateScreen();
+    run().catch(fail);
   });
 }

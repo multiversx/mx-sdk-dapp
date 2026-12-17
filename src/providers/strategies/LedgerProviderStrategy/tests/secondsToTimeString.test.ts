@@ -45,7 +45,7 @@ describe('secondsToTimeString tests', () => {
   });
 
   it('handles more than 24 hours', () => {
-    expect(secondsToTimeString(86400)).toBe('more than one day');
+    expect(secondsToTimeString(86401)).toBe('more than one day');
     expect(secondsToTimeString(100000)).toBe('more than one day');
   });
 });

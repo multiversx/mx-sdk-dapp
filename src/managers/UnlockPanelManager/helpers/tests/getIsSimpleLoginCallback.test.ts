@@ -19,4 +19,17 @@ describe('getIsSimpleLoginCallback tests', () => {
 
     expect(result).toBe(false);
   });
+
+  it('treats a handler whose only parameter has a default value as a callback', () => {
+    const loginHandler = async (_props: unknown = {}) => {};
+
+    expect(getIsSimpleLoginCallback(loginHandler)).toBe(true);
+  });
+
+  it('follows the explicit option over the parameter count', () => {
+    const loginHandler = async (_props: unknown = {}) => {};
+
+    expect(getIsSimpleLoginCallback(loginHandler, true)).toBe(false);
+    expect(getIsSimpleLoginCallback(() => {}, false)).toBe(true);
+  });
 });

@@ -22,6 +22,13 @@ jest.mock('store/selectors/accountSelectors', () => ({
   })
 }));
 
+jest.mock('store/selectors/networkSelectors', () => ({
+  networkSelector: () => ({
+    walletAddress: 'https://devnet-wallet.multiversx.com',
+    iframeWalletAddress: 'https://devnet-iframe-wallet.multiversx.com'
+  })
+}));
+
 const CHILD_ORIGIN = 'https://child.example.com';
 const OTHER_ORIGIN = 'https://other.example.com';
 const BLOCK_HASH =
@@ -39,7 +46,11 @@ const createLoginToken = (origin: string) =>
     JSON.stringify({ timestamp: 1677588786 })
   )}`;
 
-type SourceType = { parent?: unknown; postMessage: jest.Mock } | null;
+type SourceType = {
+  parent?: unknown;
+  opener?: unknown;
+  postMessage: jest.Mock;
+} | null;
 
 const createChildSource = (): SourceType => ({
   parent: window,
@@ -328,11 +339,133 @@ describe('WebviewClient', () => {
         createEvent({
           type: WindowProviderResponseEnums.cancelResponse,
           origin: 'https://devnet-wallet.multiversx.com',
-          source: null
+          source: { opener: window, postMessage: jest.fn() }
         })
       );
 
       expect(onLoginCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    const startPendingLogin = async (
+      handleMessage: (event: MessageEvent) => Promise<void>,
+      source = createChildSource()
+    ) => {
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.loginRequest,
+          payload: { token: createLoginToken(CHILD_ORIGIN) },
+          source
+        })
+      );
+    };
+
+    it.each([
+      ['without a source window', null],
+      [
+        'from a window this page did not open',
+        { opener: null, parent: null, postMessage: jest.fn() }
+      ]
+    ])('ignores a wallet cancel %s', async (_, source) => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+      await startPendingLogin(handleMessage);
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderResponseEnums.cancelResponse,
+          origin: 'https://devnet-wallet.multiversx.com',
+          source
+        })
+      );
+
+      expect(onLoginCancelled).not.toHaveBeenCalled();
+    });
+
+    it('handles the extension cancel posted on this page', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+      await startPendingLogin(handleMessage);
+
+      await handleMessage(
+        createEvent({
+          type: 'cancelAction',
+          origin: window.location.origin,
+          source: window as unknown as SourceType
+        })
+      );
+
+      expect(onLoginCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a login pending when another frame finishes its login', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      let finishOtherLogin: (value: unknown) => void = () => null;
+      mockSignMessage
+        .mockImplementationOnce(() => new Promise(() => null))
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishOtherLogin = resolve))
+        );
+
+      await startPendingLogin(handleMessage);
+      const otherLogin = startPendingLogin(handleMessage);
+      await flushPromises();
+      finishOtherLogin({ signature: new Uint8Array(64) });
+      await otherLogin;
+      await flushPromises();
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderResponseEnums.cancelResponse,
+          origin: 'https://devnet-wallet.multiversx.com',
+          source: { opener: window, postMessage: jest.fn() }
+        })
+      );
+
+      expect(onLoginCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores cancel messages from an allowed origin that do not come from a child frame', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.loginRequest,
+          payload: { token: createLoginToken(CHILD_ORIGIN) }
+        })
+      );
+
+      await handleMessage(
+        createEvent({
+          type: 'cancelAction',
+          origin: CHILD_ORIGIN,
+          source: { postMessage: jest.fn() }
+        })
+      );
+
+      expect(onLoginCancelled).not.toHaveBeenCalled();
+    });
+
+    it('ignores cancel messages from an origin that is neither a child nor a wallet', async () => {
+      const { handleMessage, onLoginCancelled } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockImplementation(() => new Promise(() => null));
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.loginRequest,
+          payload: { token: createLoginToken(CHILD_ORIGIN) }
+        })
+      );
+
+      await handleMessage(
+        createEvent({
+          type: 'cancelAction',
+          origin: 'https://attacker.example',
+          source: null
+        })
+      );
+
+      expect(onLoginCancelled).not.toHaveBeenCalled();
     });
   });
 
@@ -403,6 +536,75 @@ describe('WebviewClient', () => {
 
       expect(mockSignMessage).toHaveBeenCalledTimes(1);
     });
+
+    const foreignMessage = () =>
+      `${testAddress}${createLoginToken(OTHER_ORIGIN)}`;
+
+    it.each([
+      ['a Uint8Array', () => new TextEncoder().encode(foreignMessage())],
+      ['a number array', () => Array.from(Buffer.from(foreignMessage()))],
+      ['a String object', () => new String(foreignMessage())],
+      [
+        'a serialized Buffer',
+        () => ({
+          type: 'Buffer',
+          data: Array.from(Buffer.from(foreignMessage()))
+        })
+      ],
+      ['a missing message', () => undefined]
+    ])('refuses a message sent as %s', async (_, createMessage) => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const event = createEvent({
+        type: WindowProviderRequestEnums.signMessageRequest,
+        payload: { message: createMessage() }
+      });
+
+      await handleMessage(event);
+      await flushPromises();
+
+      expect(mockSignMessage).not.toHaveBeenCalled();
+      expect(
+        (event.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        {
+          type: WindowProviderResponseEnums.signMessageResponse,
+          payload: { error: expect.any(String) }
+        },
+        { targetOrigin: CHILD_ORIGIN }
+      );
+    });
+
+    it('refuses a login token for another origin whose block hash is not hex', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const token = createLoginToken(OTHER_ORIGIN).replace(
+        BLOCK_HASH,
+        'not-a-block-hash'
+      );
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signMessageRequest,
+          payload: { message: `${testAddress}${token}` }
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignMessage).not.toHaveBeenCalled();
+    });
+
+    it('refuses a login request whose token is not a string', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.loginRequest,
+          payload: { token: [createLoginToken(CHILD_ORIGIN)] }
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignMessage).not.toHaveBeenCalled();
+    });
   });
 
   describe('signTransactions', () => {
@@ -423,6 +625,133 @@ describe('WebviewClient', () => {
         expect.objectContaining({
           type: WindowProviderResponseEnums.signTransactionsResponse
         }),
+        { targetOrigin: CHILD_ORIGIN }
+      );
+    });
+
+    it('tells the signing panel which frame asks', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signTransactionsRequest,
+          payload: [createPlainTransaction()]
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledWith(expect.any(Array), {
+        origin: CHILD_ORIGIN
+      });
+    });
+
+    it('handles one request at a time', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      const releases: Array<() => void> = [];
+      mockSignTransactions.mockImplementation(
+        (transactions: Transaction[]) =>
+          new Promise((resolve) => releases.push(() => resolve(transactions)))
+      );
+
+      const signTransactionsEvent = () =>
+        createEvent({
+          type: WindowProviderRequestEnums.signTransactionsRequest,
+          payload: [createPlainTransaction()]
+        });
+
+      const first = signTransactionsEvent();
+      await handleMessage(first);
+      await handleMessage(signTransactionsEvent());
+      await handleMessage(
+        createEvent({
+          type: WindowProviderRequestEnums.signMessageRequest,
+          payload: { message: 'Hello world' }
+        })
+      );
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledTimes(1);
+      expect(mockSignMessage).not.toHaveBeenCalled();
+
+      releases[0]();
+      await flushPromises();
+
+      expect(
+        (first.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: WindowProviderResponseEnums.signTransactionsResponse
+        }),
+        { targetOrigin: CHILD_ORIGIN }
+      );
+      expect(mockSignTransactions).toHaveBeenCalledTimes(2);
+      expect(mockSignMessage).not.toHaveBeenCalled();
+
+      releases[1]();
+      await flushPromises();
+
+      expect(mockSignMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles the next request after a failed one', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      mockSignTransactions.mockRejectedValueOnce(new Error('rejected'));
+
+      for (let i = 0; i < 2; i++) {
+        await handleMessage(
+          createEvent({
+            type: WindowProviderRequestEnums.signTransactionsRequest,
+            payload: [createPlainTransaction()]
+          })
+        );
+      }
+      await flushPromises();
+
+      expect(mockSignTransactions).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('signing failures', () => {
+    it('answers a failed message signing with an error', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      mockSignMessage.mockRejectedValue(new Error('rejected'));
+      const event = createEvent({
+        type: WindowProviderRequestEnums.signMessageRequest,
+        payload: { message: 'Hello world' }
+      });
+
+      await handleMessage(event);
+      await flushPromises();
+
+      expect(
+        (event.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        {
+          type: WindowProviderResponseEnums.signMessageResponse,
+          payload: { error: expect.any(String) }
+        },
+        { targetOrigin: CHILD_ORIGIN }
+      );
+    });
+
+    it('answers a failed transactions signing with an error', async () => {
+      const { handleMessage } = createClient([CHILD_ORIGIN]);
+      mockSignTransactions.mockRejectedValue(new Error('rejected'));
+      const event = createEvent({
+        type: WindowProviderRequestEnums.signTransactionsRequest,
+        payload: [createPlainTransaction()]
+      });
+
+      await handleMessage(event);
+      await flushPromises();
+
+      expect(
+        (event.source as unknown as { postMessage: jest.Mock }).postMessage
+      ).toHaveBeenCalledWith(
+        {
+          type: WindowProviderResponseEnums.signTransactionsResponse,
+          payload: { error: expect.any(String) }
+        },
         { targetOrigin: CHILD_ORIGIN }
       );
     });

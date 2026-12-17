@@ -50,6 +50,14 @@ export type UnlockPanelManagerInitParamsType = {
    */
   loginHandler: LoginHandlerType;
   /**
+   * Whether `loginHandler` performs the login itself
+   * @example
+   * ```ts
+   *  handlesLogin: true
+   * ```
+   */
+  handlesLogin?: boolean;
+  /**
    * Controls which providers are shown in the unlock panel. By default, all providers are shown.
    * Editing this property will allow you to:
    * - Hide specific providers

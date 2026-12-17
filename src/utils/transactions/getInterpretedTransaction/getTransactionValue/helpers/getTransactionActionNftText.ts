@@ -57,7 +57,7 @@ export function getTransactionActionNftText({
 
   const tokenLinkText =
     token.ticker === token.collection
-      ? token.identifier ?? token.ticker
+      ? (token.identifier ?? token.ticker)
       : token.ticker;
 
   return {

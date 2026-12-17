@@ -1,12 +1,17 @@
 import { WebviewProvider } from '@multiversx/sdk-webview-provider/out/WebviewProvider';
-import { safeWindow, version } from 'constants/window.constants';
+import { version } from 'constants/window.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
+import { clearLocalSession } from 'providers/DappProvider/helpers/logout/logout';
 import { SignTransactionsOptionsType } from 'providers/DappProvider/helpers/signTransactions/signTransactionsWithProvider';
+import { finalizeSignedTransactions } from 'providers/strategies/helpers/signTransactions/helpers/finalizeSignedTransactions';
 import {
   ProviderTypeEnum,
   ProviderType
 } from 'providers/types/providerFactory.types';
+import { providerSettingsSelector } from 'store/selectors/configSelectors';
+import { clearSdkDappStorage } from 'store/storage/clearSdkDappStorage';
+import { getState } from 'store/store';
 import { ProviderErrorsEnum } from 'types/provider.types';
 import { BaseProviderStrategy } from '../BaseProviderStrategy/BaseProviderStrategy';
 
@@ -20,12 +25,19 @@ export class WebviewProviderStrategy extends BaseProviderStrategy {
   constructor(config?: WebviewProviderProps) {
     super(config?.address);
     this.provider = WebviewProvider.getInstance({
+      allowedOrigins:
+        providerSettingsSelector(getState())?.webviewParentOrigins,
       resetStateCallback: () => {
-        /* 
+        /*
           Used in Hub to clear storage when logging out via the hub header.
+          Scoped to sdk-dapp keys unless the dApp opts into clearing everything.
         */
-        safeWindow.localStorage?.clear?.();
-        safeWindow.sessionStorage?.clear?.();
+        const settings = providerSettingsSelector(getState());
+
+        clearLocalSession();
+        clearSdkDappStorage({
+          clearAllStorage: settings?.clearAllStorageOnWebviewLogout
+        });
       }
     });
 
@@ -46,7 +58,7 @@ export class WebviewProviderStrategy extends BaseProviderStrategy {
   }
 
   getAddress(): Promise<string | undefined> {
-    throw new Error('Method not implemented.');
+    return Promise.resolve(this.provider.getAccount()?.address || this.address);
   }
 
   setAccount(account: IDAppProviderAccount): void {
@@ -73,7 +85,7 @@ export class WebviewProviderStrategy extends BaseProviderStrategy {
 
   signTransactions = async (
     transactions: Transaction[],
-    _options?: SignTransactionsOptionsType
+    options?: SignTransactionsOptionsType
   ) => {
     if (!this.provider) {
       throw new Error(ProviderErrorsEnum.notInitialized);
@@ -81,8 +93,9 @@ export class WebviewProviderStrategy extends BaseProviderStrategy {
 
     try {
       const signedTransactions =
-        await this.provider.signTransactions(transactions);
-      return signedTransactions || [];
+        (await this.provider.signTransactions(transactions)) ?? [];
+
+      return await finalizeSignedTransactions({ signedTransactions, options });
     } catch (error) {
       this.cancelAction();
       throw error;

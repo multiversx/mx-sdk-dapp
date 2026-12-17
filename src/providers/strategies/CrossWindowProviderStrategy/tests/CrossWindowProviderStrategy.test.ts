@@ -1,6 +1,5 @@
 import { account } from '__mocks__/data/storeData/account';
 import { network } from '__mocks__/data/storeData/network';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { ProviderTypeEnum } from '../../../types/providerFactory.types';
 import { CrossWindowProviderStrategy } from '../CrossWindowProviderStrategy';
 
@@ -36,6 +35,10 @@ const { networkSelector: mockNetworkSelector } = jest.requireMock(
 
 jest.mock('store/store', () => ({
   getState: jest.fn()
+}));
+
+jest.mock('methods/account/getAddress', () => ({
+  getAddress: () => ''
 }));
 
 const { getState: mockGetState } = jest.requireMock('store/store') as {
@@ -118,6 +121,18 @@ describe('CrossWindowProviderStrategy tests', () => {
     expect(result).toBe(true);
   });
 
+  it('clears the account kept by the provider when nobody is logged in', async () => {
+    mockCrossWindowProvider.init.mockResolvedValue(true);
+    const strategy = new CrossWindowProviderStrategy();
+
+    await strategy.init();
+
+    expect(mockCrossWindowProvider.setAddress).not.toHaveBeenCalled();
+    expect(mockCrossWindowProvider.setAccount).toHaveBeenCalledWith({
+      address: ''
+    });
+  });
+
   it('proxies login calls to underlying provider', async () => {
     mockCrossWindowProvider.login.mockResolvedValue({
       address: account.address,
@@ -186,7 +201,7 @@ describe('CrossWindowProviderStrategy tests', () => {
       expect.objectContaining({
         message,
         cancelAction: strategy.cancelAction,
-        providerType: providerLabels.crossWindow
+        providerType: ProviderTypeEnum.crossWindow
       })
     );
     expect(result).toBe(message);

@@ -37,12 +37,12 @@ export async function waitForLedgerSelection({
     provider
   };
 
-  const selectedAccount = await new Promise<ISelectedAccount>(async function (
+  const selectedAccount = await new Promise<ISelectedAccount>(function (
     resolve,
     reject
   ) {
     async function handleGoToPage(page: number) {
-      const addressesPerPage = manager ? manager.addressesPerPage ?? 1 : 1;
+      const addressesPerPage = manager ? (manager.addressesPerPage ?? 1) : 1;
       const startIndex = new BigNumber(page - 1).times(addressesPerPage);
 
       manager?.updateStartIndex(Math.max(0, parseInt(startIndex.toString())));
@@ -100,13 +100,16 @@ export async function waitForLedgerSelection({
     }
 
     async function handleCancel() {
-      await updateAccountsList(accountsListProps);
-      manager.unsubscribeFromAuthEvents({
-        handleCancel,
-        handleAccessWallet,
-        handleGoToPage
-      });
-      reject('User cancelled login');
+      try {
+        await updateAccountsList(accountsListProps);
+      } finally {
+        manager.unsubscribeFromAuthEvents({
+          handleCancel,
+          handleAccessWallet,
+          handleGoToPage
+        });
+        reject('User cancelled login');
+      }
     }
 
     manager.subscribeToAuthEvents({

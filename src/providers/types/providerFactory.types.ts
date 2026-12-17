@@ -1,7 +1,8 @@
 import type { IDAppProviderBase } from '@multiversx/sdk-dapp-utils';
 
-export interface IProvider<T extends ProviderType = ProviderType>
-  extends IDAppProviderBase {
+export interface IProvider<
+  T extends ProviderType = ProviderType
+> extends IDAppProviderBase {
   init: () => Promise<boolean>;
   login: (options?: { callbackUrl?: string; token?: string }) => Promise<{
     address: string;
@@ -49,8 +50,9 @@ export interface IProviderBase<T extends ProviderType = ProviderType> {
   type: T;
   iconUrl?: string;
 }
-export interface ICustomProvider<T extends ProviderType = ProviderType>
-  extends IProviderBase<T> {
+export interface ICustomProvider<
+  T extends ProviderType = ProviderType
+> extends IProviderBase<T> {
   constructor: (options?: {
     address?: string;
     anchor?: HTMLElement;

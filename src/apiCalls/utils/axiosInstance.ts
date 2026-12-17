@@ -10,7 +10,19 @@ type RequestInit = {
 
 // Needs to be used because an async call made after cross-window user interaction makes the dapp unresponsive
 
-const fetch = buildAxiosFetch(axios);
+const forwardedConfigKeys = ['timeout', 'params', 'baseURL', 'signal'] as const;
+
+const fetch = buildAxiosFetch(axios, (config, _input, init?: RequestInit) => {
+  const forwardedConfig: Record<string, unknown> = {};
+
+  forwardedConfigKeys.forEach((key) => {
+    if (init?.[key] !== undefined) {
+      forwardedConfig[key] = init[key];
+    }
+  });
+
+  return { ...config, ...forwardedConfig };
+});
 
 const getFormattedAxiosResponse = async <T>(response: Response, config?: T) => {
   if (!response.ok) {
@@ -46,7 +58,12 @@ async function customGet<T = any, R = AxiosResponse<T, any>, D = any>(
 
     return getFormattedAxiosResponse(response, config) as unknown as Promise<R>;
   } catch (error) {
-    console.error('Fetch Error:', error);
+    // the error can carry the request config, headers included
+    console.error(
+      'Fetch Error:',
+      error instanceof Error ? error.message : String(error),
+      url.split('?')[0]
+    );
     throw error;
   }
 }

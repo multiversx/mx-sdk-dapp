@@ -22,6 +22,7 @@ export type TokenType = EsdtEnumType | NftEnumType;
 export interface ISignTransactionsPanelCommonData {
   receiver?: string;
   receiverIcon?: string;
+  receiverScamInfo?: string;
   data?: string;
   decodedData?: Partial<Record<DecodeMethodEnum, DecodedDisplayType>>;
   gasPrice?: string; // formatted gas price
@@ -41,13 +42,25 @@ export interface ISignTransactionsPanelCommonData {
   needsSigning?: boolean;
   isEditable?: boolean;
   highlight?: string | null;
+  // which occurrence of `highlight` in the data is this screen's (0 when it is the first)
+  highlightOccurrence?: number;
   scCall?: string | null;
   nextUnsignedTxIndex?: number;
   providerName?: string;
   address?: string;
+  // the transaction's sender, which can differ from `address` (e.g. a multisig or guarded account)
+  sender?: string;
+  // the account paying the fee of a relayed transaction
+  relayer?: string;
   username?: string;
   origin?: string;
   explorerLink?: string;
+  egldValue?: {
+    amount: string;
+    usdValue: string;
+  };
+  // set when the token transfer of this screen cannot be shown as amount and token
+  tokenTransferWarning?: string;
 }
 
 export interface ISignTransactionsPanelData {

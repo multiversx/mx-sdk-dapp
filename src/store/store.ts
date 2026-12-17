@@ -1,7 +1,18 @@
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import {
+  createJSONStorage,
+  devtools,
+  persist,
+  PersistStorage
+} from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { createStore } from 'zustand/vanilla';
+import { warnInsecureDefault } from 'methods/initApp/helpers/flagsConfig';
 import { applyMiddlewares } from './middleware';
+import {
+  redactDevtoolsAction,
+  redactDevtoolsState,
+  redactState
+} from './redactState';
 import { accountSlice } from './slices/account';
 import { cacheSlice } from './slices/cache';
 import { configSlice } from './slices/config';
@@ -29,6 +40,34 @@ export type MutatorsOut = [
   ['zustand/immer', never]
 ];
 
+const getIsDevelopment = () => {
+  try {
+    return process.env.NODE_ENV === 'development';
+  } catch {
+    return false;
+  }
+};
+
+const logWriteError = (error: unknown) =>
+  console.error('Unable to persist the sdk-dapp store:', error);
+
+// a failed write (e.g. a full storage quota) must not abort the state update
+const withSafeWrites = <S>(
+  storage?: PersistStorage<S>
+): PersistStorage<S> | undefined =>
+  storage && {
+    ...storage,
+    setItem: (name, value) => {
+      try {
+        return Promise.resolve(storage.setItem(name, value)).catch(
+          logWriteError
+        );
+      } catch (error) {
+        logWriteError(error);
+      }
+    }
+  };
+
 export const createDAppStore = (getStorageCallback: StorageCallback) => {
   const store = createStore<StoreType, MutatorsOut>(
     devtools(
@@ -45,11 +84,30 @@ export const createDAppStore = (getStorageCallback: StorageCallback) => {
         })),
         {
           name: 'sdk-dapp-store',
-          storage: createJSONStorage(getStorageCallback)
+          storage: withSafeWrites(createJSONStorage(getStorageCallback)),
+          partialize: (state) => {
+            const keepTokenLogin =
+              state.config?.flags?.persistTokenLogin !== false;
+
+            if (
+              keepTokenLogin &&
+              state.loginInfo?.tokenLogin?.nativeAuthToken
+            ) {
+              warnInsecureDefault(
+                'persistTokenLogin',
+                'The nativeAuth token is saved with the rest of the store and stays in storage until logout or until it expires.'
+              );
+            }
+
+            return redactState(state, { keepTokenLogin });
+          }
         }
       ),
       {
-        name: 'sdk-dapp'
+        name: 'sdk-dapp',
+        enabled: getIsDevelopment(),
+        stateSanitizer: redactDevtoolsState,
+        actionSanitizer: redactDevtoolsAction
       }
     )
   );

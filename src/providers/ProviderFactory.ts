@@ -2,6 +2,7 @@ import { PROVIDER_SEARCH_PARAM } from 'constants/providerFactory.constants';
 import { CrossWindowProvider } from 'lib/sdkWebWalletCrossWindowProvider';
 import { LedgerIdleStateManager } from 'managers/internal/LedgerIdleStateManager/LedgerIdleStateManager';
 import { getAddress } from 'methods/account/getAddress';
+import { createCustomProvider } from 'providers/helpers/createCustomProvider';
 import { CrossWindowProviderStrategy } from 'providers/strategies/CrossWindowProviderStrategy';
 import { ExtensionProviderStrategy } from 'providers/strategies/ExtensionProviderStrategy';
 import { IframeProviderStrategy } from 'providers/strategies/IframeProviderStrategy';
@@ -105,14 +106,18 @@ export class ProviderFactory {
       default: {
         const address = getAddress();
 
-        for (const customProvider of this._customProviders) {
-          if (customProvider.type === type) {
-            createdProvider = await customProvider.constructor({
-              address,
-              anchor
-            });
-          }
+        const customProvider = this._customProviders.find(
+          (provider) => provider.type === type
+        );
+
+        if (customProvider) {
+          createdProvider = await createCustomProvider({
+            customProvider,
+            address,
+            anchor
+          });
         }
+
         break;
       }
     }

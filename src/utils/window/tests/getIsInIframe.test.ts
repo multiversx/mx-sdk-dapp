@@ -1,66 +1,59 @@
 import { getIsInIframe } from '../getIsInIframe';
-import { getWindowParentOrigin } from '../getWindowParentOrigin';
 import { isWindowAvailable } from '../isWindowAvailable';
-jest.mock('../getWindowParentOrigin');
+
 jest.mock('../isWindowAvailable');
 
+// jsdom does not allow replacing `window` or `window.top`, so the tests
+// change `window.self` to make it differ from (or match) `window.top`
 describe('getIsInIframe', () => {
-  let windowSpy: jest.SpyInstance;
-
-  const mockGetWindowParentOrigin =
-    getWindowParentOrigin as jest.MockedFunction<typeof getWindowParentOrigin>;
+  let selfSpy: jest.SpyInstance;
 
   const mockIsWindowAvailable = isWindowAvailable as jest.MockedFunction<
     typeof isWindowAvailable
   >;
 
   beforeEach(() => {
-    windowSpy = jest.spyOn(window, 'window', 'get');
+    selfSpy = jest.spyOn(window, 'self', 'get');
     jest.clearAllMocks();
+    mockIsWindowAvailable.mockReturnValue(true);
   });
 
   afterEach(() => {
-    windowSpy.mockRestore();
+    selfSpy.mockRestore();
   });
 
-  it('should return true when window is in iframe', () => {
-    mockGetWindowParentOrigin.mockReturnValue('https://parent.com');
-    mockIsWindowAvailable.mockReturnValue(true);
-    windowSpy.mockImplementation(() => ({
-      self: {},
-      top: { different: true }
-    }));
+  it('returns true when the window is framed', () => {
+    selfSpy.mockImplementation(() => ({}) as Window & typeof globalThis);
 
     expect(getIsInIframe()).toBe(true);
   });
 
-  it('should return false when window is not in iframe', () => {
-    mockGetWindowParentOrigin.mockReturnValue('');
-    const mockWindow = {
-      self: {},
-      top: {}
-    };
-    windowSpy.mockImplementation(() => mockWindow);
-    mockWindow.self = mockWindow;
-    mockWindow.top = mockWindow;
+  it('returns true when the parent sends no referrer', () => {
+    Object.defineProperty(document, 'referrer', {
+      value: '',
+      configurable: true
+    });
+    selfSpy.mockImplementation(() => ({}) as Window & typeof globalThis);
+
+    expect(getIsInIframe()).toBe(true);
+  });
+
+  it('returns false when the window is not framed', () => {
+    selfSpy.mockImplementation(() => window.top as Window & typeof globalThis);
 
     expect(getIsInIframe()).toBe(false);
   });
 
-  it('should return false when no parent origin is found', () => {
-    mockGetWindowParentOrigin.mockReturnValue('');
+  it('returns false without a window', () => {
+    mockIsWindowAvailable.mockReturnValue(false);
 
     expect(getIsInIframe()).toBe(false);
   });
 
-  it('should return true when security error occurs (cross-origin iframe)', () => {
-    mockGetWindowParentOrigin.mockReturnValue('https://parent.com');
-    windowSpy.mockImplementation(() => ({
-      self: {},
-      get top() {
-        throw new Error('Security Error');
-      }
-    }));
+  it('returns true when the frame windows cannot be read', () => {
+    selfSpy.mockImplementation(() => {
+      throw new Error('Security Error');
+    });
 
     expect(getIsInIframe()).toBe(true);
   });

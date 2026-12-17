@@ -24,4 +24,18 @@ describe('decodeLoginToken tests', () => {
     const parsed = decodeLoginToken('invalid');
     expect(parsed).toStrictEqual(null);
   });
+
+  it('decodes parts encoded as base64url', () => {
+    const origin = 'https://d.example/~~~';
+    const extraInfo = { timestamp: 1677588786, note: '>>>' };
+    const token = [
+      Buffer.from(origin).toString('base64url'),
+      'f2d0897d0ca185a884349b10842a9fe4c749472d75cee30e311a82de29acd52b',
+      86400,
+      Buffer.from(JSON.stringify(extraInfo)).toString('base64url')
+    ].join('.');
+
+    expect(token).toMatch(/[-_]/);
+    expect(decodeLoginToken(token)).toMatchObject({ origin, extraInfo });
+  });
 });

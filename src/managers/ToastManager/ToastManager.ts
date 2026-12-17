@@ -28,10 +28,12 @@ interface IToastManager {
 
 export class ToastManager {
   private readonly lifetimeManager: LifetimeManager;
-  private store: ReturnType<typeof getStore>;
+  private readonly injectedStore?: ReturnType<typeof getStore>;
   private static instance: ToastManager;
   private transactionToasts: ITransactionToast[] = [];
   private customToasts: CustomToastType[] = [];
+  // as read from the store, to tell a toast created again from an unchanged one
+  private storedCustomToasts: CustomToastType[] = [];
   private successfulToastLifetime?: number;
   private unsubscribeFromStore: () => void = () => null;
   private uiCoordinator: ToastUICoordinator | null = null;
@@ -42,7 +44,7 @@ export class ToastManager {
     uiCoordinator?: ToastUICoordinator;
   }) {
     this.destroy();
-    this.store = props?.store || getStore();
+    this.injectedStore = props?.store;
     this.lifetimeManager = props?.lifetimeManager ?? new LifetimeManager();
     this.uiCoordinator =
       props?.uiCoordinator ??
@@ -51,9 +53,15 @@ export class ToastManager {
       });
   }
 
+  private get store() {
+    return this.injectedStore ?? getStore();
+  }
+
   public async init({
     successfulToastLifetime = DEFAULT_TOAST_LIFETIME
   }: IToastManager = {}) {
+    this.unsubscribeFromStore();
+
     this.successfulToastLifetime = successfulToastLifetime;
 
     this.lifetimeManager.init({ successfulToastLifetime });
@@ -165,6 +173,13 @@ export class ToastManager {
 
   private async updateCustomToastList() {
     const { toasts: toastList } = this.store.getState();
+    const toastIds = toastList.customToasts.map(({ toastId }) => toastId);
+
+    // removed without closeToast (e.g. removeCustomToast): drop its timer too
+    this.customToasts
+      .filter(({ toastId }) => !toastIds.includes(toastId))
+      .forEach(({ toastId }) => this.lifetimeManager.stop(toastId));
+
     this.customToasts = [];
 
     for (const toast of toastList.customToasts) {
@@ -179,6 +194,11 @@ export class ToastManager {
           };
       this.customToasts.push(newToast);
 
+      // created again under the same id: its lifetime starts over
+      if (!this.storedCustomToasts.includes(toast)) {
+        this.lifetimeManager.stop(toast.toastId);
+      }
+
       if (toast.duration) {
         this.lifetimeManager.startWithCustomDuration(
           toast.toastId,
@@ -186,6 +206,8 @@ export class ToastManager {
         );
       }
     }
+
+    this.storedCustomToasts = toastList.customToasts;
     await this.uiCoordinator?.publishCustomToasts(this.customToasts);
   }
 
@@ -232,6 +254,7 @@ export class ToastManager {
 
   public destroy() {
     this.unsubscribeFromStore();
+    this.storedCustomToasts = [];
     this.lifetimeManager?.destroy();
     this.uiCoordinator?.destroy();
     removeAllCustomToasts();

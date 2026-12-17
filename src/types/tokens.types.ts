@@ -1,3 +1,4 @@
+import { DisplayRiskEnum } from 'types/displayRisk.types';
 import { ScamInfoType } from './account.types';
 
 export interface TokenRolesType {
@@ -166,6 +167,7 @@ export interface TokenOptionType {
   identifier?: string;
   name?: string;
   isLoading?: boolean;
+  displayRisk?: DisplayRiskEnum;
 }
 
 export interface TokenInfoResponse {

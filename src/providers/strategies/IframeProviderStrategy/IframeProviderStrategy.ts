@@ -1,4 +1,3 @@
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { IframeProvider } from 'lib/sdkWebWalletIframeProvider';
@@ -49,9 +48,7 @@ export class IframeProviderStrategy extends BaseProviderStrategy {
   private async initializeProvider() {
     await this.provider.init();
 
-    if (this.address) {
-      this.setAccount({ address: this.address });
-    }
+    this.setAccount({ address: this.address ?? '' });
 
     this.provider.setWalletUrl(this.walletUrl);
 
@@ -94,7 +91,7 @@ export class IframeProviderStrategy extends BaseProviderStrategy {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { manager, onClose } = await this.initSignState();
+    const { manager, onClose } = await this.initSignState(options);
 
     try {
       const signedTransactions = await signTransactions({
@@ -121,7 +118,7 @@ export class IframeProviderStrategy extends BaseProviderStrategy {
       message,
       handleSignMessage: this.provider.signMessage.bind(this.provider),
       cancelAction: this.cancelAction,
-      providerType: providerLabels[ProviderTypeEnum.metamask]
+      providerType: ProviderTypeEnum.metamask
     });
 
     return signedMessage;

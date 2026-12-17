@@ -1,7 +1,8 @@
 import { getNetworkConfig } from 'methods/network/getNetworkConfig';
+import { isAccessTokenForLogin } from 'providers/DappProvider/helpers/login/helpers/isAccessTokenForLogin';
 import { IProvider } from 'providers/types/providerFactory.types';
 import { nativeAuth } from 'services/nativeAuth';
-import { decodeNativeAuthToken } from 'services/nativeAuth/helpers/decodeNativeAuthToken';
+import { buildNativeAuthConfig } from 'services/nativeAuth/methods/buildNativeAuthConfig';
 import { NativeAuthConfigType } from 'services/nativeAuth/nativeAuth.types';
 import { setTokenLogin } from 'store/actions/loginInfo/loginInfoActions';
 import { accountLogin } from './accountLogin';
@@ -46,17 +47,32 @@ export async function loginWithNativeToken({
     return null;
   }
 
-  // nativeAuthToken received from hub login
-  const decodedToken = decodeNativeAuthToken(loginResult?.accessToken);
-
   const usedLoginToken = await getMultisigLoginToken({
     loginData,
     nativeAuthConfig,
     loginToken
   });
 
-  const nativeAuthToken = decodedToken
-    ? loginResult.accessToken
+  const onBehalfOf = loginResult?.multisig ?? loginResult?.impersonate;
+
+  // nativeAuthToken received from hub login
+  const accessToken = loginResult?.accessToken;
+  const isAccessTokenUsable = isAccessTokenForLogin({
+    accessToken,
+    address,
+    origin: buildNativeAuthConfig(nativeAuthConfig).origin,
+    loginTokens: [loginToken, usedLoginToken],
+    accountAddress: onBehalfOf ? String(onBehalfOf) : address
+  });
+
+  if (accessToken && !isAccessTokenUsable) {
+    console.warn(
+      '[sdk-dapp] The accessToken returned by the provider does not match this login'
+    );
+  }
+
+  const nativeAuthToken = isAccessTokenUsable
+    ? accessToken
     : nativeAuthClient.getToken({
         address,
         token: usedLoginToken,
@@ -81,7 +97,8 @@ export async function loginWithNativeToken({
   await accountLogin({
     address: extractedAddress,
     provider,
-    apiAddress
+    apiAddress,
+    signerAddress: address
   });
 
   return {

@@ -1,7 +1,7 @@
 import { account, testAddress } from '__mocks__';
 import { mockPendingTransaction } from '__mocks__/data/mockPendingTransaction';
 import { network } from '__mocks__/data/storeData/network';
-import { Transaction } from 'lib/sdkCore';
+import { Address, Transaction } from 'lib/sdkCore';
 import { guardTransactions } from '../guardTransactions';
 
 jest.mock('../getCrossWindowProvider', () => ({
@@ -85,7 +85,7 @@ describe('guardTransactions helpers', () => {
     mockedGetTransactionsNeedGuardianSigning.mockReset();
     networkSelector.mockReturnValue(network);
     getState.mockReturnValue({ store: true });
-    getAccount.mockReturnValue({ address: account.address, isGuarded: true });
+    getAccount.mockReturnValue({ address: testAddress, isGuarded: true });
   });
 
   describe('getTransactionsNeedGuardianSigning', () => {
@@ -216,6 +216,109 @@ describe('guardTransactions helpers', () => {
       });
       expect(guardFn).toHaveBeenCalledWith([txUnsigned]);
       expect(result).toEqual(guarded);
+    });
+
+    describe('checks what the guardian returns', () => {
+      const guardWith = (guarded: Transaction[]) => {
+        mockedGetTransactionsNeedGuardianSigning.mockReturnValue(true);
+        mockedGetCrossWindowProvider.mockResolvedValue({
+          guardTransactions: jest.fn().mockResolvedValue(guarded)
+        });
+      };
+
+      const withNonce = (nonce: number) =>
+        Transaction.newFromPlainObject({ ...mockPendingTransaction, nonce });
+
+      it('refuses fewer transactions than were sent', async () => {
+        guardWith([txSigned]);
+
+        await expect(
+          guardTransactions([txUnsigned, withNonce(99)])
+        ).rejects.toThrow('guardian returned other transactions');
+      });
+
+      it('refuses a transaction that differs from the one sent', async () => {
+        guardWith([withNonce(99)]);
+
+        await expect(guardTransactions([txUnsigned])).rejects.toThrow(
+          'guardian returned other transactions'
+        );
+      });
+
+      it('refuses a transaction whose signature changed', async () => {
+        const resigned = Transaction.newFromPlainObject(mockPendingTransaction);
+        resigned.signature = new Uint8Array(64).fill(1);
+        guardWith([resigned]);
+
+        await expect(guardTransactions([txUnsigned])).rejects.toThrow(
+          'guardian returned other transactions'
+        );
+      });
+    });
+
+    describe('with a transaction of another sender', () => {
+      const coSigned = Transaction.newFromPlainObject({
+        ...mockPendingTransaction,
+        sender: account.address
+      });
+      (coSigned as any).guardianSignature = { toString: () => '' };
+
+      beforeEach(() => {
+        mockedGetTransactionsNeedGuardianSigning.mockImplementation(
+          actualGetTransactionsNeedGuardianSigning
+        );
+      });
+
+      it('guards only the account transactions and keeps the order', async () => {
+        const guardedOwn = Transaction.newFromPlainObject(
+          mockPendingTransaction
+        );
+        const guardFn = jest.fn().mockResolvedValue([guardedOwn]);
+        mockedGetCrossWindowProvider.mockResolvedValue({
+          guardTransactions: guardFn
+        });
+
+        const result = await guardTransactions([coSigned, txUnsigned]);
+
+        expect(mockedGetCrossWindowProvider).toHaveBeenCalledWith({
+          address: testAddress,
+          walletUrl: network.walletAddress
+        });
+        expect(guardFn).toHaveBeenCalledWith([txUnsigned]);
+        expect(result).toEqual([coSigned, guardedOwn]);
+      });
+
+      it('opens the guardian flow for the account when a contract transaction comes first', async () => {
+        const contractTransaction = Transaction.newFromPlainObject({
+          ...mockPendingTransaction,
+          sender: Address.newFromHex(
+            `${'00'.repeat(8)}0500${'11'.repeat(22)}`,
+            'erd'
+          ).toBech32()
+        });
+        (contractTransaction as any).guardianSignature = { toString: () => '' };
+        const guardFn = jest
+          .fn()
+          .mockResolvedValue([contractTransaction, txSigned]);
+        mockedGetCrossWindowProvider.mockResolvedValue({
+          guardTransactions: guardFn
+        });
+
+        await guardTransactions([contractTransaction, txUnsigned]);
+
+        expect(mockedGetCrossWindowProvider).toHaveBeenCalledWith({
+          address: testAddress,
+          walletUrl: network.walletAddress
+        });
+        expect(guardFn).toHaveBeenCalledWith([contractTransaction, txUnsigned]);
+      });
+
+      it('does not open the guardian flow when only another sender is signed', async () => {
+        const result = await guardTransactions([coSigned]);
+
+        expect(result).toEqual([coSigned]);
+        expect(mockedGetCrossWindowProvider).not.toHaveBeenCalled();
+      });
     });
   });
 });

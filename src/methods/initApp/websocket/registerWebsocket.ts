@@ -1,3 +1,5 @@
+import { networkSelector } from 'store/selectors/networkSelectors';
+import { getState } from 'store/store';
 import { initializeWebsocketConnection } from './initializeWebsocketConnection';
 
 /**
@@ -16,11 +18,39 @@ import { initializeWebsocketConnection } from './initializeWebsocketConnection';
  * ```
  */
 export const websocketManager = {
-  closeConnectionRef: undefined as (() => void) | undefined
+  closeConnectionRef: undefined as (() => void) | undefined,
+  connectionKey: undefined as string | undefined
+};
+
+const getConnectionKey = (address: string) => {
+  const { apiAddress, websocketUrl } = networkSelector(getState());
+  return `${websocketUrl ?? apiAddress}|${address}`;
 };
 
 export async function registerWebsocketListener(address: string) {
-  const { closeConnection } = await initializeWebsocketConnection(address);
+  const connectionKey = getConnectionKey(address);
 
-  websocketManager.closeConnectionRef = closeConnection;
+  if (
+    websocketManager.connectionKey != null &&
+    websocketManager.connectionKey !== connectionKey
+  ) {
+    websocketManager.closeConnectionRef?.();
+  }
+
+  websocketManager.connectionKey = connectionKey;
+
+  try {
+    const { closeConnection } = await initializeWebsocketConnection(address);
+
+    websocketManager.closeConnectionRef = () => {
+      closeConnection();
+      websocketManager.connectionKey = undefined;
+    };
+  } catch (error) {
+    console.error(
+      'Websocket unavailable, transactions are tracked by polling.',
+      error
+    );
+    websocketManager.connectionKey = undefined;
+  }
 }

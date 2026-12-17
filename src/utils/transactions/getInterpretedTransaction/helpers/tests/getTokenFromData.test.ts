@@ -46,4 +46,93 @@ describe('getTokenFromData tests', () => {
       amount: '1'
     });
   });
+
+  it.each([
+    ['ESDTTransferFoo', '@544f4b454e2d313233343536@01'],
+    [
+      'ESDTNFTTransferFoo',
+      '@4554484f532d643735383863@015a@01@' + 'ab'.repeat(32)
+    ],
+    ['ESDTNFTBurnFoo', '@4554484f532d643735383863@015a@01']
+  ])('ignores the %s function', (functionName, args) => {
+    expect(getTokenFromData(`${functionName}${args}`)).toStrictEqual({
+      tokenId: '',
+      amount: ''
+    });
+  });
+
+  describe('argument spelling', () => {
+    const collectionHex = Buffer.from('NFT-a1b2c3').toString('hex');
+    const receiverHex = 'ab'.repeat(32);
+
+    it.each(['01', '0001', '000001'])(
+      'builds the same identifier for the nonce %s',
+      (nonce) => {
+        expect(
+          getTokenFromData(
+            `ESDTNFTTransfer@${collectionHex}@${nonce}@01@${receiverHex}`
+          )
+        ).toEqual(
+          expect.objectContaining({
+            tokenId: 'NFT-a1b2c3-01',
+            nonce: '01',
+            amount: '1'
+          })
+        );
+      }
+    );
+
+    it('reads upper-case and mixed-case digits', () => {
+      expect(
+        getTokenFromData(`ESDTNFTBurn@${collectionHex}@0AbC@00FF`)
+      ).toStrictEqual({
+        collection: 'NFT-a1b2c3',
+        tokenId: 'NFT-a1b2c3-0abc',
+        nonce: '0abc',
+        amount: '255'
+      });
+    });
+
+    it('reads a destination made only of bytes below 0x80', () => {
+      const lowBytesHex = '7f'.repeat(32);
+
+      expect(
+        getTokenFromData(
+          `ESDTNFTTransfer@${collectionHex}@01@01@${lowBytesHex}`
+        )
+      ).toStrictEqual({
+        collection: 'NFT-a1b2c3',
+        tokenId: 'NFT-a1b2c3-01',
+        nonce: '01',
+        amount: '1',
+        receiver:
+          'erd10alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alsxq584l'
+      });
+    });
+
+    it('reads an upper-case token amount', () => {
+      const tokenHex = Buffer.from('WEGLD-a28c59').toString('hex');
+
+      expect(
+        getTokenFromData(`ESDTTransfer@${tokenHex}@0DE0b6B3A7640000`)
+      ).toStrictEqual({
+        tokenId: 'WEGLD-a28c59',
+        amount: '1000000000000000000'
+      });
+    });
+
+    it.each([
+      ['ESDTTransfer', '@zz@01'],
+      ['ESDTTransfer', `@${Buffer.from('WEGLD-a28c59').toString('hex')}@zz`],
+      ['ESDTNFTTransfer', `@${collectionHex}@01@01@${'ab'.repeat(31)}`],
+      ['ESDTNFTTransfer', `@${collectionHex}@00@01@${receiverHex}`],
+      ['ESDTNFTBurn', `@${collectionHex}@0x01@01`],
+      ['ESDTNFTBurn', `@${collectionHex}@0aB@01`]
+    ])('returns no token for %s%s', (functionName, args) => {
+      expect(getTokenFromData(`${functionName}${args}`)).toStrictEqual({
+        tokenId: '',
+        amount: ''
+      });
+    });
+  });
 });

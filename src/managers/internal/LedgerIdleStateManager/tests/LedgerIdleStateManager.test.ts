@@ -4,12 +4,17 @@ import { LedgerIdleStateManager } from '../LedgerIdleStateManager';
 type ProviderTypeValue =
   (typeof ProviderTypeEnum)[keyof typeof ProviderTypeEnum];
 
+const sessionAddress =
+  'erd1qyu5wthldzr8wx5c9ucg8kjagg0jfs53s8nr3zpz3hypefsdd8ssycr6th';
+const otherAddress =
+  'erd1spyavw0956vq68xj8y4tenjpq2wd5a9p2c6j8gsz7ztyrnpxrruqzu66jx';
+
 const mockState: {
   loginInfo: { providerType?: ProviderTypeValue };
-  account: { isLoggedIn: boolean };
+  account: { isLoggedIn: boolean; address: string; signerAddress?: string };
 } = {
   loginInfo: { providerType: undefined },
-  account: { isLoggedIn: false }
+  account: { isLoggedIn: false, address: sessionAddress }
 };
 
 const intervalCallbacks: Array<() => Promise<void> | void> = [];
@@ -26,7 +31,9 @@ jest.mock('store/selectors/loginInfoSelectors', () => ({
 }));
 
 jest.mock('store/selectors/accountSelectors', () => ({
-  isLoggedInSelector: jest.fn((state) => state.account.isLoggedIn)
+  isLoggedInSelector: jest.fn((state) => state.account.isLoggedIn),
+  addressSelector: jest.fn((state) => state.account.address),
+  signerAddressSelector: jest.fn((state) => state.account.signerAddress)
 }));
 
 jest.mock('store/selectors/uiSelectors', () => ({
@@ -99,6 +106,8 @@ describe('LedgerIdleStateManager tests', () => {
     jest.clearAllMocks();
     mockState.loginInfo.providerType = undefined;
     mockState.account.isLoggedIn = false;
+    mockState.account.address = sessionAddress;
+    mockState.account.signerAddress = undefined;
     mockLedgerProviderInstance.getAddress.mockResolvedValue(undefined);
     toastMock.createCustomToast.mockClear();
     intervalCallbacks.length = 0;
@@ -167,6 +176,55 @@ describe('LedgerIdleStateManager tests', () => {
   });
 
   describe('reconnectProvider', () => {
+    const loginWithLedger = () => {
+      mockState.loginInfo.providerType = ProviderTypeEnum.ledger;
+      mockState.account.isLoggedIn = true;
+    };
+
+    const mockDevice = (
+      getAddress: () => Promise<string>,
+      init = jest.fn()
+    ) => {
+      const createdProvider = { init, getType: jest.fn(), getAddress };
+      LedgerProviderStrategyMock.mockImplementation(() => createdProvider);
+      return createdProvider;
+    };
+
+    it('does not reconnect a device that unlocked on another account', async () => {
+      loginWithLedger();
+      mockDevice(async () => otherAddress, jest.fn().mockResolvedValue(true));
+
+      await (LedgerIdleStateManager.getInstance() as any).reconnectProvider();
+
+      expect(mockSetAccountProvider).not.toHaveBeenCalled();
+    });
+
+    it('reconnects a device that holds the signer of the session', async () => {
+      loginWithLedger();
+      mockState.account.address = otherAddress;
+      mockState.account.signerAddress = sessionAddress;
+      mockDevice(async () => sessionAddress, jest.fn().mockResolvedValue(true));
+
+      await (LedgerIdleStateManager.getInstance() as any).reconnectProvider();
+
+      expect(mockSetAccountProvider).toHaveBeenCalled();
+    });
+
+    it('does not reconnect when the session ended while the device connected', async () => {
+      loginWithLedger();
+      mockDevice(
+        async () => sessionAddress,
+        jest.fn(async () => {
+          mockState.account.isLoggedIn = false;
+          return true;
+        })
+      );
+
+      await (LedgerIdleStateManager.getInstance() as any).reconnectProvider();
+
+      expect(mockSetAccountProvider).not.toHaveBeenCalled();
+    });
+
     it('returns early when shouldCheckConnection is false', async () => {
       const manager = LedgerIdleStateManager.getInstance();
       mockState.loginInfo.providerType = undefined;
@@ -181,8 +239,9 @@ describe('LedgerIdleStateManager tests', () => {
       mockState.loginInfo.providerType = ProviderTypeEnum.ledger;
       mockState.account.isLoggedIn = true;
       const createdProvider = {
-        init: jest.fn(),
-        getType: jest.fn()
+        init: jest.fn().mockResolvedValue(true),
+        getType: jest.fn(),
+        getAddress: jest.fn().mockResolvedValue(sessionAddress)
       };
       LedgerProviderStrategyMock.mockImplementation(() => createdProvider);
 
@@ -196,6 +255,25 @@ describe('LedgerIdleStateManager tests', () => {
           toastId: 'ledger-provider-idle-warning',
           title: 'Ledger reconnected'
         })
+      );
+    });
+
+    it('does not report a reconnection when the provider fails to initialize', async () => {
+      const manager = LedgerIdleStateManager.getInstance();
+      mockState.loginInfo.providerType = ProviderTypeEnum.ledger;
+      mockState.account.isLoggedIn = true;
+      toastMock.createCustomToast.mockClear();
+      mockSetAccountProvider.mockClear();
+      LedgerProviderStrategyMock.mockImplementation(() => ({
+        init: jest.fn().mockResolvedValue(false),
+        getType: jest.fn()
+      }));
+
+      await (manager as any).reconnectProvider();
+
+      expect(mockSetAccountProvider).not.toHaveBeenCalled();
+      expect(toastMock.createCustomToast).not.toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Ledger reconnected' })
       );
     });
 

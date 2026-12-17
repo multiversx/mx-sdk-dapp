@@ -6,8 +6,13 @@ import { LoginHandlerType } from '../UnlockPanelManager.types';
  * @returns True if the login handler is a simple callback function, false otherwise.
  */
 export function getIsSimpleLoginCallback(
-  login: LoginHandlerType
+  login: LoginHandlerType,
+  handlesLogin?: boolean
 ): login is () => void {
+  if (handlesLogin != null) {
+    return !handlesLogin;
+  }
+
   const takesZeroArguments = login.length === 0;
   return takesZeroArguments;
 }

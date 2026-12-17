@@ -31,10 +31,12 @@ export function isStringBase64(str: string) {
       'base64'
     );
 
-    // If the result is equal to the initial string
-    const isBtoaEqual = str === btoaEncoded || btoaEncoded.startsWith(str);
+    // If the result is equal to the initial string, apart from the padding
+    const withoutPadding = (value: string) => value.replace(/=+$/, '');
+    const unpadded = withoutPadding(str);
+    const isBtoaEqual = withoutPadding(btoaEncoded) === unpadded;
     const isBufferFromBase64Equal =
-      str === bufferFromEncoded || bufferFromEncoded.startsWith(str);
+      withoutPadding(bufferFromEncoded) === unpadded;
     const isEqualToInitialString = isBtoaEqual && isBufferFromBase64Equal;
 
     if (isEqualToInitialString) {
@@ -66,4 +68,23 @@ export function decodeBase64(str: string) {
   } catch (_) {
     return str;
   }
+}
+
+// login and native auth tokens encode their parts as base64url, without padding
+export function decodeBase64Url(str: string) {
+  if (!str) {
+    return str;
+  }
+
+  const base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(
+    base64.length + ((4 - (base64.length % 4)) % 4),
+    '='
+  );
+
+  if (!isStringBase64(padded)) {
+    return str;
+  }
+
+  return Buffer.from(padded, 'base64').toString('utf8');
 }

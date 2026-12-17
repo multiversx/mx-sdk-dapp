@@ -39,7 +39,10 @@ export async function getMultisigLoginToken({
   };
 
   if (Object.keys(extraInfo).length > 0) {
-    modifiedNativeAuthConfig.extraInfo = extraInfo;
+    modifiedNativeAuthConfig.extraInfo = {
+      ...nativeAuthConfig.extraInfo,
+      ...extraInfo
+    };
   }
 
   const isSameConfig = isEqual(nativeAuthConfig, modifiedNativeAuthConfig);

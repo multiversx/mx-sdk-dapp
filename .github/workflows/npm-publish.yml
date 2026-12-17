@@ -1,38 +1,35 @@
 name: Publish sdk-dapp
 
 on:
-  push:
-    branches: [main]
-  repository_dispatch:
-    types: publish-npm
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish-npm:
     runs-on: ubuntu-latest
+    environment: npm-publish
     permissions:
       contents: write
-      packages: write
+      id-token: write
     steps:
-      - name: Fix permissions
-        run: |
-          sudo chown -R $USER:$USER ${{ github.workspace }}
-          sudo chmod -R 755 ${{ github.workspace }}
-        continue-on-error: true
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.ref }}
           clean: true
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
       - name: Setup pnpm
-        run: npm install -g pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -45,17 +42,38 @@ jobs:
 
       - name: Get package info
         id: package
-        uses: andreigiura/action-nodejs-package-info@v1.0.2
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if [[ "$version" == *-* ]]; then
+            echo "is-prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npmjs next version
+        if: ${{ steps.package.outputs.is-prerelease == 'true'}}
+        run: npm publish --tag next
+
+      - name: Publish to npmjs
+        if: ${{ steps.package.outputs.is-prerelease == 'false' }}
+        run: npm publish
 
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.package.outputs.version }}
         if: ${{ steps.package.outputs.is-prerelease == 'false' }}
         run: |
-          RELEASE_TAG=v$(node -p "require('./package.json').version")
+          RELEASE_TAG="v$VERSION"
           echo "Creating release for version: $RELEASE_TAG"
 
-          changelog_content=$(awk "/^## \[\[?${RELEASE_TAG#v}[^\]]*\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md)
+          changelog_content=$(awk -v version="$VERSION" '
+            index($0, "## [[" version "]") == 1 || index($0, "## [" version "]") == 1 { flag=1; next }
+            /^## \[/ { flag=0 }
+            flag
+          ' CHANGELOG.md)
 
           cat > release_notes.md << EOF
           ## What's Changed
@@ -65,18 +83,6 @@ jobs:
 
           # Create the release
           gh release create "$RELEASE_TAG" \
-            --target=$GITHUB_SHA \
+            --target="$GITHUB_SHA" \
             --title="$RELEASE_TAG" \
             --notes-file release_notes.md
-
-      - name: Publish to npmjs next version
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
-        if: ${{ steps.package.outputs.is-prerelease == 'true'}}
-        run: echo ${{ steps.package.outputs.is-prerelease}} && npm publish --tag next
-
-      - name: Publish to npmjs
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
-        if: ${{ steps.package.outputs.is-prerelease == 'false' }}
-        run: npm publish

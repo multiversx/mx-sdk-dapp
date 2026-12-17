@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { networkConfigSchema } from 'apiCalls/utils/apiResponseSchemas';
+import { validateApiResponse } from 'apiCalls/utils/validateApiResponse';
 import { ApiNetworkConfigType } from 'types/network.types';
 import { NETWORK_CONFIG_ENDPOINT } from '../endpoints';
 
@@ -23,7 +25,15 @@ export async function getNetworkConfigFromApi(apiAddress: string) {
     }>(configUrl);
 
     if (data != null) {
-      return data?.data?.config;
+      const config = data?.data?.config;
+
+      validateApiResponse({
+        data: config,
+        schema: networkConfigSchema,
+        source: NETWORK_CONFIG_ENDPOINT
+      });
+
+      return config;
     }
   } catch (_err) {
     console.error('error fetching configuration for ', configUrl);

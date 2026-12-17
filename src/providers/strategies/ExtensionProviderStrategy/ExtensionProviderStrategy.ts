@@ -1,14 +1,15 @@
 import { ExtensionProvider } from '@multiversx/sdk-extension-provider/out/extensionProvider';
-import { providerLabels } from 'constants/providerFactory.constants';
 import { Message, Transaction } from 'lib/sdkCore';
 import { IDAppProviderAccount } from 'lib/sdkDappUtils';
 import { SignTransactionsOptionsType } from 'providers/DappProvider/helpers/signTransactions/signTransactionsWithProvider';
+import { finalizeSignedTransactions } from 'providers/strategies/helpers/signTransactions/helpers/finalizeSignedTransactions';
 import {
   ProviderTypeEnum,
   ProviderType
 } from 'providers/types/providerFactory.types';
 import { ProviderErrorsEnum } from 'types/provider.types';
 import { BaseProviderStrategy } from '../BaseProviderStrategy/BaseProviderStrategy';
+import { withExtensionReply } from './helpers/withExtensionReply';
 import { signMessage } from '../helpers/signMessage/signMessage';
 
 export class ExtensionProviderStrategy extends BaseProviderStrategy {
@@ -17,7 +18,18 @@ export class ExtensionProviderStrategy extends BaseProviderStrategy {
   constructor(address?: string) {
     super(address);
     this.provider = ExtensionProvider.getInstance();
-    this._login = this.provider.login.bind(this.provider);
+    this._login = (options) =>
+      this.withExtensionReply(() => this.provider.login(options));
+  }
+
+  private withExtensionReply<T>(operation: () => Promise<T>) {
+    const previousAccount = { ...this.provider.getAccount() };
+
+    return withExtensionReply({
+      operation,
+      onRefused: () =>
+        this.provider.setAccount({ address: '', ...previousAccount })
+    });
   }
 
   async init(): Promise<boolean> {
@@ -61,19 +73,21 @@ export class ExtensionProviderStrategy extends BaseProviderStrategy {
 
   signTransactions = async (
     transactions: Transaction[],
-    _options?: SignTransactionsOptionsType
+    options?: SignTransactionsOptionsType
   ) => {
     if (!this.provider) {
       throw new Error(ProviderErrorsEnum.notInitialized);
     }
 
-    const { manager, onClose } = await this.initSignState();
+    const { manager, onClose } = await this.initSignState(options);
 
     try {
       const signedTransactions: Transaction[] =
-        (await this.provider.signTransactions(transactions)) ?? [];
+        (await this.withExtensionReply(() =>
+          this.provider.signTransactions(transactions)
+        )) ?? [];
 
-      return signedTransactions;
+      return await finalizeSignedTransactions({ signedTransactions, options });
     } catch (error) {
       await onClose({ shouldCancelAction: false });
       throw error;
@@ -89,9 +103,10 @@ export class ExtensionProviderStrategy extends BaseProviderStrategy {
 
     const signedMessage = await signMessage({
       message,
-      handleSignMessage: this.provider.signMessage.bind(this.provider),
+      handleSignMessage: (messageToSign: Message) =>
+        this.withExtensionReply(() => this.provider.signMessage(messageToSign)),
       cancelAction: this.cancelAction,
-      providerType: providerLabels.extension
+      providerType: ProviderTypeEnum.extension
     });
 
     return signedMessage;

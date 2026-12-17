@@ -279,6 +279,9 @@ describe('LogoutManager tests', () => {
 
       // Logout should be called immediately, not scheduled
       expect(mockProvider.logout).toHaveBeenCalledTimes(1);
+      expect(mockProvider.logout).toHaveBeenCalledWith(
+        expect.objectContaining({ clearLocalSessionFirst: true })
+      );
       expect(mockGetAccountProvider).toHaveBeenCalledTimes(1);
 
       // Should not schedule any timeouts
@@ -294,6 +297,10 @@ describe('LogoutManager tests', () => {
       jest.advanceTimersByTime(mockSecondsUntilExpires * 1000);
 
       expect(mockProvider.logout).toHaveBeenCalledTimes(1);
+      expect(mockProvider.logout).toHaveBeenCalledWith({
+        shouldBroadcastLogoutAcrossTabs: true,
+        clearLocalSessionFirst: true
+      });
     });
   });
 
@@ -318,6 +325,59 @@ describe('LogoutManager tests', () => {
       expect(mockToastManager.createCustomToast).toHaveBeenCalledWith(
         expect.objectContaining({
           toastId: 'native-auth-expired'
+        })
+      );
+    });
+  });
+
+  describe('Webview sessions', () => {
+    it('does not schedule a logout for a webview session', async () => {
+      mockProvider.getType.mockReturnValue(ProviderTypeEnum.webview);
+      (mockProvider as any).isInitialized = () => true;
+
+      const manager = LogoutManager.getInstance();
+      await manager.init();
+
+      expect((manager as any).plannedLogoutTimeoutRef).toBeNull();
+    });
+
+    it('schedules a logout for a webview provider that never completed its handshake', async () => {
+      mockProvider.getType.mockReturnValue(ProviderTypeEnum.webview);
+      (mockProvider as any).isInitialized = () => false;
+
+      const manager = LogoutManager.getInstance();
+      await manager.init();
+      jest.advanceTimersByTime(mockSecondsUntilExpires * 1000);
+
+      expect(mockProvider.logout).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Expiration warning', () => {
+    const DAY_SECONDS = 24 * 60 * 60;
+
+    const expireIn = (secondsUntilExpires: number) =>
+      mockGetTokenExpiration.mockReturnValue({
+        isExpired: false,
+        expiresAt: mockExpiresAt,
+        secondsUntilExpires
+      });
+
+    it('shows the time left when the warning is displayed', async () => {
+      expireIn(DAY_SECONDS);
+      mockNativeAuthConfigSelector.mockReturnValue({
+        tokenExpirationToastWarningSeconds: 300
+      } as any);
+
+      await LogoutManager.getInstance().init();
+
+      expireIn(300);
+      jest.advanceTimersByTime((DAY_SECONDS - 300) * 1000);
+
+      expect(mockToastManager.createCustomToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toastId: 'native-auth-expired',
+          message: 'Your session will expire in 5 minutes!'
         })
       );
     });

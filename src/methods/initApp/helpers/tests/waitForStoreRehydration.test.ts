@@ -2,7 +2,10 @@ import { REHYDRATE_STORE_TIMEOUT } from 'constants/storage.constants';
 import { defaultStorageCallback } from 'store/storage';
 import { InMemoryStorage } from 'store/storage';
 import { StoreApi } from 'store/store';
-import { waitForStoreRehydration } from '../waitForStoreRehydration';
+import {
+  waitForLateStoreRehydration,
+  waitForStoreRehydration
+} from '../waitForStoreRehydration';
 
 const createMockStore = (isHydrated = false): StoreApi => {
   return {
@@ -64,7 +67,7 @@ describe('waitForStoreRehydration tests', () => {
 
     hydrationCallback?.();
 
-    await promise;
+    await expect(promise).resolves.toBe(true);
 
     expect(mockStore.persist.hasHydrated).toHaveBeenCalled();
     expect(mockStore.persist.onFinishHydration).toHaveBeenCalled();
@@ -88,7 +91,7 @@ describe('waitForStoreRehydration tests', () => {
     // Fast-forward time to trigger timeout
     jest.advanceTimersByTime(REHYDRATE_STORE_TIMEOUT);
 
-    await promise;
+    await expect(promise).resolves.toBe(false);
 
     expect(mockStore.persist.hasHydrated).toHaveBeenCalled();
     expect(consoleWarnSpy).toHaveBeenCalledWith(
@@ -97,5 +100,38 @@ describe('waitForStoreRehydration tests', () => {
     );
 
     consoleWarnSpy.mockRestore();
+  });
+
+  describe('waitForLateStoreRehydration', () => {
+    it('resolves when a rehydration that outlived the wait finishes', async () => {
+      const mockStore = createMockStore(false);
+      let hydrationCallback: (() => void) | undefined;
+      const unsubscribe = jest.fn();
+
+      (mockStore.persist.onFinishHydration as jest.Mock).mockImplementation(
+        (callback: () => void) => {
+          hydrationCallback = callback;
+          return unsubscribe;
+        }
+      );
+
+      const onRehydrated = jest.fn();
+      waitForLateStoreRehydration(mockStore).then(onRehydrated);
+
+      await Promise.resolve();
+      expect(onRehydrated).not.toHaveBeenCalled();
+
+      hydrationCallback?.();
+      await Promise.resolve();
+
+      expect(onRehydrated).toHaveBeenCalledTimes(1);
+      expect(unsubscribe).toHaveBeenCalled();
+    });
+
+    it('resolves at once when the store has hydrated in the meantime', async () => {
+      await expect(
+        waitForLateStoreRehydration(createMockStore(true))
+      ).resolves.toBeUndefined();
+    });
   });
 });

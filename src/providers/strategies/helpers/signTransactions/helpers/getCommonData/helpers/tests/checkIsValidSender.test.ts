@@ -1,24 +1,37 @@
+import { getWindowLocation } from 'utils/window/getWindowLocation';
 import { checkIsValidSender } from '../checkIsValidSender';
+
+jest.mock('utils/window/getWindowLocation');
+
+const mockGetWindowLocation = getWindowLocation as jest.MockedFunction<
+  typeof getWindowLocation
+>;
+
+const setOrigin = (origin: string) =>
+  mockGetWindowLocation.mockReturnValue({
+    origin,
+    pathname: '',
+    hash: '',
+    href: '',
+    search: ''
+  });
 
 describe('checkIsValidSender tests', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'location', {
-      value: { origin: 'https://test.com' },
-      writable: true
-    });
+    setOrigin('https://test.com');
   });
 
   afterAll(() => {
     jest.clearAllMocks();
   });
 
-  test('should return true if senderAccount is null', () => {
+  test('should return false if senderAccount is null', () => {
     expect(
       checkIsValidSender(
         null,
         'erd1axhx4kenjlae6sknq7zjg2g4fvzavv979r2fg425p62wkl84avtqsf7vvv'
       )
-    ).toBe(true);
+    ).toBe(false);
   });
 
   test('should return true if address matches senderAccount.address', () => {
@@ -62,6 +75,33 @@ describe('checkIsValidSender tests', () => {
     ).toBe(false);
   });
 
+  describe('wallet origin matching', () => {
+    const mockAccount = {
+      address: 'erd1l5xzvt9qwykn900jyxx7rueywy8nwm5sppeh4de4qukucacr2e6s2n5pk5'
+    };
+    const otherAddress =
+      'erd1axhx4kenjlae6sknq7zjg2g4fvzavv979r2fg425p62wkl84avtqsf7vvv';
+
+    test.each([
+      'https://wallet.multiversx.com',
+      'https://devnet-wallet.multiversx.com',
+      'https://testnet-wallet.multiversx.com'
+    ])('accepts %s', (origin) => {
+      setOrigin(origin);
+      expect(checkIsValidSender(mockAccount, otherAddress)).toBe(true);
+    });
+
+    test.each([
+      'http://wallet.multiversx.com',
+      'https://evilwallet.multiversx.com.example.com',
+      'https://notwallet.multiversx.com',
+      'https://wallet.multiversx.com.example.com'
+    ])('rejects %s', (origin) => {
+      setOrigin(origin);
+      expect(checkIsValidSender(mockAccount, otherAddress)).toBe(false);
+    });
+  });
+
   describe('wallet.multiversx.com origin functionality', () => {
     const mockAccount = {
       address: 'erd1l5xzvt9qwykn900jyxx7rueywy8nwm5sppeh4de4qukucacr2e6s2n5pk5',
@@ -70,10 +110,7 @@ describe('checkIsValidSender tests', () => {
     };
 
     test('should return true if origin ends with wallet.multiversx.com', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(
@@ -84,10 +121,7 @@ describe('checkIsValidSender tests', () => {
     });
 
     test('should return true if originWhiteList is exactly multiversx.com', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(
@@ -98,10 +132,7 @@ describe('checkIsValidSender tests', () => {
     });
 
     test('should return true if originWhiteList ends with multiversx.com with subdomain', () => {
-      Object.defineProperty(window, 'location', {
-        value: { origin: 'https://wallet.multiversx.com' },
-        writable: true
-      });
+      setOrigin('https://wallet.multiversx.com');
 
       expect(
         checkIsValidSender(

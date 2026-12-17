@@ -9,6 +9,7 @@ import { StoreType } from 'store/store.types';
 import { SubscriptionsEnum } from 'types/subscriptions.type';
 import { WebsocketTransactionEventsEnum } from 'types/websocket.types';
 import { refreshAccount } from 'utils/account/refreshAccount';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { checkTransactionStatus } from './helpers/checkTransactionStatus';
 import { getPollingInterval } from './helpers/getPollingInterval';
 import { createWebsocketHashResolver } from './helpers/resolveWebsocketHashes';
@@ -17,8 +18,38 @@ const isResolvableEvent = (eventName?: string) =>
   eventName === WebsocketTransactionEventsEnum.transactionCompleted ||
   eventName === WebsocketTransactionEventsEnum.batchUpdated;
 
+const trackingSubscriptions = [
+  SubscriptionsEnum.websocketEventReceived,
+  SubscriptionsEnum.websocketStatusChanged,
+  SubscriptionsEnum.transactionsPolling
+];
+
 const getPendingSessionIds = (state: StoreType): string[] =>
   Object.keys(pendingTransactionsSessionsSelector(state));
+
+let checkQueue: Promise<void> = Promise.resolve();
+let queuedChecks = 0;
+
+const runExclusively = (check: () => Promise<void>): Promise<void> => {
+  const previousCheck = queuedChecks > 0 ? checkQueue : null;
+  let releaseQueue: () => void = () => undefined;
+
+  checkQueue = new Promise<void>((resolve) => {
+    releaseQueue = resolve;
+  });
+  queuedChecks++;
+
+  return (async () => {
+    if (previousCheck) {
+      await previousCheck;
+    }
+
+    await check();
+  })().finally(() => {
+    queuedChecks--;
+    releaseQueue();
+  });
+};
 
 /**
  * Tracks transactions using websocket or polling
@@ -28,30 +59,74 @@ export async function trackTransactions(): Promise<{
   stopTransactionsTracking: () => void;
 }> {
   const store = getStore();
-  const { resolve: resolveWebsocketHashes } = createWebsocketHashResolver();
   let pollingIntervalRef: ReturnType<typeof setTimeout> | null = null;
   let pollingIntervalMs: number | null = null;
   let timestamp =
     websocketTransactionEventSelector(store.getState())?.timestamp ?? null;
   let isWebsocketTrackingActive = false;
 
-  subscriptions.get(SubscriptionsEnum.websocketEventReceived)?.();
-  subscriptions.delete(SubscriptionsEnum.websocketEventReceived);
-  subscriptions.get(SubscriptionsEnum.websocketStatusChanged)?.();
-  subscriptions.delete(SubscriptionsEnum.websocketStatusChanged);
+  trackingSubscriptions.forEach((key) => {
+    subscriptions.get(key)?.();
+    subscriptions.delete(key);
+  });
+
+  const ownedSubscriptions = new Map<SubscriptionsEnum, () => void>();
+
+  const registerSubscription = (
+    key: SubscriptionsEnum,
+    unsubscribe: () => void
+  ) => {
+    subscriptions.set(key, unsubscribe);
+    ownedSubscriptions.set(key, unsubscribe);
+  };
 
   let pendingSessionIds = new Set(getPendingSessionIds(store.getState()));
+  let isRecheckQueued = false;
+  let isFullCheckRunning = false;
 
-  const recheckStatus = async (): Promise<void> => {
+  const runStatusCheck = async (): Promise<void> => {
     try {
       await checkTransactionStatus();
     } catch (error) {
       console.error(
         '[trackTransactions] Error checking transaction status:',
-        error
+        getErrorLogDetails(error)
       );
     }
   };
+
+  const recheckStatus = (): void => {
+    if (isRecheckQueued) {
+      return;
+    }
+
+    isRecheckQueued = true;
+
+    runExclusively(async () => {
+      isRecheckQueued = false;
+      isFullCheckRunning = true;
+
+      try {
+        await runStatusCheck();
+      } finally {
+        isFullCheckRunning = false;
+      }
+    });
+  };
+
+  const pollStatus = (): void => {
+    if (!isFullCheckRunning) {
+      recheckStatus();
+    }
+  };
+
+  const { resolve: resolveWebsocketHashes } = createWebsocketHashResolver(
+    (props, onStart) =>
+      runExclusively(() => {
+        onStart();
+        return checkTransactionStatus(props);
+      })
+  );
 
   const stopPolling = (): void => {
     if (pollingIntervalRef) {
@@ -60,6 +135,8 @@ export async function trackTransactions(): Promise<{
       pollingIntervalMs = null;
     }
   };
+
+  registerSubscription(SubscriptionsEnum.transactionsPolling, stopPolling);
 
   const startPolling = (state?: StoreType): void => {
     const isWebsocketHealthy =
@@ -76,12 +153,15 @@ export async function trackTransactions(): Promise<{
 
     stopPolling();
     pollingIntervalMs = nextIntervalMs;
-    pollingIntervalRef = setInterval(recheckStatus, nextIntervalMs);
+    pollingIntervalRef = setInterval(pollStatus, nextIntervalMs);
   };
 
-  const syncPolling = (state?: StoreType): void => {
+  const syncPolling = (
+    state?: StoreType,
+    hasPendingSessions = getPendingSessionIds(state ?? store.getState())
+      .length > 0
+  ): void => {
     const currentState = state ?? store.getState();
-    const hasPendingSessions = getPendingSessionIds(currentState).length > 0;
 
     if (hasPendingSessions) {
       startPolling(currentState);
@@ -126,13 +206,13 @@ export async function trackTransactions(): Promise<{
           .catch((error) => {
             console.error(
               '[trackTransactions] Error resolving websocket hashes:',
-              error
+              getErrorLogDetails(error)
             );
           });
       }
     );
 
-    subscriptions.set(
+    registerSubscription(
       SubscriptionsEnum.websocketEventReceived,
       unsubscribeWebsocketEvent
     );
@@ -140,6 +220,15 @@ export async function trackTransactions(): Promise<{
 
   const stopTransactionsTracking = (): void => {
     stopPolling();
+
+    ownedSubscriptions.forEach((unsubscribe, key) => {
+      if (subscriptions.get(key) !== unsubscribe) {
+        return;
+      }
+
+      unsubscribe();
+      subscriptions.delete(key);
+    });
   };
 
   const applyWebsocketStatus = (
@@ -150,14 +239,13 @@ export async function trackTransactions(): Promise<{
     switch (websocketStatus) {
       case WebsocketConnectionStatusEnum.COMPLETED:
         setupWebSocketTracking();
-        recheckStatus();
         syncPolling(state);
         break;
       case WebsocketConnectionStatusEnum.PENDING:
         startPolling(state);
         break;
       default:
-        address ? startPolling(state) : stopTransactionsTracking();
+        address ? startPolling(state) : stopPolling();
         break;
     }
   };
@@ -170,26 +258,38 @@ export async function trackTransactions(): Promise<{
       config: { websocketStatus }
     } = state;
 
-    const nextPendingSessionIds = getPendingSessionIds(state);
-    const hasNewPendingSession = nextPendingSessionIds.some(
-      (sessionId) => !pendingSessionIds.has(sessionId)
-    );
-    pendingSessionIds = new Set(nextPendingSessionIds);
+    let hasNewPendingSession = false;
 
-    if (hasNewPendingSession) {
+    if (state.transactions !== prevState.transactions) {
+      const nextPendingSessionIds = getPendingSessionIds(state);
+      hasNewPendingSession = nextPendingSessionIds.some(
+        (sessionId) => !pendingSessionIds.has(sessionId)
+      );
+      pendingSessionIds = new Set(nextPendingSessionIds);
+    }
+
+    const isStatusChanged =
+      prevState.config.websocketStatus !== websocketStatus;
+
+    // events sent while the websocket was not connected were missed
+    const isReconnected =
+      isStatusChanged &&
+      websocketStatus === WebsocketConnectionStatusEnum.COMPLETED;
+
+    if (hasNewPendingSession || isReconnected) {
       recheckStatus();
     }
 
-    syncPolling(state);
+    syncPolling(state, pendingSessionIds.size > 0);
 
-    if (prevState.config.websocketStatus === websocketStatus) {
+    if (!isStatusChanged) {
       return;
     }
 
     applyWebsocketStatus(websocketStatus, address, state);
   });
 
-  subscriptions.set(
+  registerSubscription(
     SubscriptionsEnum.websocketStatusChanged,
     unsubscribeWebsocketStatus
   );

@@ -101,4 +101,30 @@ describe('signMessage tests', () => {
 
     expect(mockCancelAction).toHaveBeenCalled();
   });
+
+  it.each([
+    ['its type', ProviderTypeEnum.ledger],
+    ['its label', 'Ledger']
+  ])('names a built-in provider given by %s', async (_, providerType) => {
+    const updateData = jest.spyOn(
+      PendingTransactionsStateManager.getInstance(),
+      'updateData'
+    );
+
+    await signMessage({
+      message: new Message({
+        address: new Address(account.address),
+        data: new Uint8Array(Buffer.from('test message'))
+      }),
+      handleSignMessage: mockHandleSignMessage,
+      providerType
+    });
+
+    expect(updateData).toHaveBeenCalledWith({
+      name: 'Ledger',
+      type: ProviderTypeEnum.ledger
+    });
+
+    updateData.mockRestore();
+  });
 });

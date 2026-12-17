@@ -4,6 +4,7 @@ import {
   TypesOfSmartContractCallsEnum
 } from 'types/enums.types';
 import { decodeBase64, isStringBase64 } from 'utils/decoders/base64Utils';
+import { getErrorLogDetails } from 'utils/network/getErrorLogDetails';
 import { addressIsValid } from './addressIsValid';
 import { isHexValidCharacters, isHexValidLength } from './hex';
 
@@ -73,22 +74,32 @@ export function getAddressFromDataField({
     }
     const parsedData = isStringBase64(data) ? decodeBase64(data) : data;
 
-    const addressIndex = getAddressIndex(parsedData);
-
-    const parts = parsedData.split('@');
-    return addressIndex > -1 ? parts[addressIndex] : receiver;
+    return getAddressIndex(parsedData) > -1
+      ? getTransferDestination(parsedData)
+      : receiver;
   } catch (err) {
-    console.log(err);
+    console.log(getErrorLogDetails(err));
     return;
   }
 }
 
-function getAddressIndex(data: string) {
-  if (data.includes(TypesOfSmartContractCallsEnum.MultiESDTNFTTransfer)) {
-    return 1;
+// the destination written in the data of an (Multi)ESDTNFTTransfer
+export function getTransferDestination(data: string): string | undefined {
+  const addressIndex = getAddressIndex(data);
+
+  return addressIndex > -1 ? data.split('@')[addressIndex] : undefined;
+}
+
+// index in `data.split('@')` of the destination of an (Multi)ESDTNFTTransfer
+export function getAddressIndex(data: string) {
+  const [functionName] = data.split('@');
+
+  switch (functionName) {
+    case TypesOfSmartContractCallsEnum.MultiESDTNFTTransfer:
+      return 1;
+    case TypesOfSmartContractCallsEnum.ESDTNFTTransfer:
+      return 4;
+    default:
+      return -1;
   }
-  if (data.includes(TypesOfSmartContractCallsEnum.ESDTNFTTransfer)) {
-    return 4;
-  }
-  return -1;
 }
