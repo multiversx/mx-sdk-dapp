@@ -13,25 +13,25 @@ importers:
         version: 3.1.0
       '@multiversx/sdk-extension-provider':
         specifier: 5.2.0
-        version: 5.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))
+        version: 5.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))
       '@multiversx/sdk-hw-provider':
         specifier: 8.3.0
-        version: 8.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))
+        version: 8.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))
       '@multiversx/sdk-native-auth-client':
         specifier: 2.1.0
         version: 2.1.0(axios@1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))
       '@multiversx/sdk-wallet-connect-provider':
         specifier: 6.2.1
-        version: 6.2.1(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(typescript@5.9.3)
+        version: 6.2.1(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(typescript@5.9.3)
       '@multiversx/sdk-web-wallet-cross-window-provider':
         specifier: 3.3.0
-        version: 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))
+        version: 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))
       '@multiversx/sdk-web-wallet-iframe-provider':
         specifier: 4.1.0
-        version: 4.1.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)))
+        version: 4.1.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)))
       '@multiversx/sdk-webview-provider':
         specifier: 3.3.0
-        version: 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)))
+        version: 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)))
       immer:
         specifier: 10.2.0
         version: 10.2.0
@@ -68,10 +68,10 @@ importers:
         version: 9.39.5
       '@multiversx/sdk-core':
         specifier: ^16.1.0
-        version: 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+        version: 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
       '@multiversx/sdk-dapp-utils':
         specifier: 3.2.0
-        version: 3.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(bignumber.js@9.3.1)
+        version: 3.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(bignumber.js@9.3.1)
       '@swc/core':
         specifier: 1.16.22
         version: 1.16.22
@@ -173,7 +173,7 @@ importers:
         version: 3.9.10
       protobufjs:
         specifier: ^7.6.5
-        version: 7.6.5
+        version: 7.6.6
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -1637,10 +1637,9 @@ packages:
   '@walletconnect/window-metadata@1.0.1':
     resolution: {integrity: sha512-9koTqyGrM2cqFRW517BPY/iEtUDx2r1+Pwwu5m7sJ7ka79wi3EyqhqcICk/yDmv6jAS1rjKgTKXlEhanYjijcA==}
 
-  '@xmldom/xmldom@0.8.13':
-    resolution: {integrity: sha512-KRYzxepc14G/CEpEGc3Yn+JKaAeT63smlDr+vjB8jRfgTBBI9wRj/nkQEO+ucV8p8I9bfKLWp37uHgFrbntPvw==}
+  '@xmldom/xmldom@0.8.15':
+    resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
     engines: {node: '>=10.0.0'}
-    deprecated: this version has critical issues, please update to the latest version
 
   '@zxing/text-encoding@0.9.0':
     resolution: {integrity: sha512-U/4aVJ2mxI0aDNI8Uq0wEhMgY+u4CNtEb0om3+y3+niDAsoTCOB33UF0sxpzqzdqXLqmvc+vZyAt4O8pPdfkwA==}
@@ -1685,8 +1684,8 @@ packages:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
     engines: {node: '>=8'}
 
-  ansi-regex@6.2.2:
-    resolution: {integrity: sha512-Bq3SmSpyFHaWjPk8If9yc6svM8c56dB5BAtW4Qbw5jHTwwXXcTLoRMkpDJp6VL0XzlWaCHTXrkFURMYmD0sLqg==}
+  ansi-regex@6.6.0:
+    resolution: {integrity: sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==}
     engines: {node: '>=12'}
 
   ansi-styles@4.3.0:
@@ -1803,8 +1802,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  baseline-browser-mapping@2.10.43:
-    resolution: {integrity: sha512-AjYpR78kDWAY3Efj+cDTFH9t9SCoL7OoTp1BOb0mQV7S+6CiLwnWM3FyxhJtdPufDFKzmCSFoUncKjWgJEZTCQ==}
+  baseline-browser-mapping@2.11.44:
+    resolution: {integrity: sha512-PLpJYAY52EQ4M5wQLvf3P4xUN5YkMKgvSj4blxNwUphH7AqgHzXSscLg1xGVHJp0Q7bWAONvTQ8NjUo3R5ERIw==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -1842,11 +1841,11 @@ packages:
   bn.js@5.2.5:
     resolution: {integrity: sha512-Vq886eXykuP5E6HcKSSStP3bJgrE6In5WKxVUvJ8XGpWWYs2xZHWqUwzCtGgEtBcxyd57KBFDPFoUfNzdaHCNg==}
 
-  brace-expansion@1.1.16:
-    resolution: {integrity: sha512-IDw48K2/2kRkg9LdJxurvq3lV3aBgq0REY89duEqFRthjlPdXHKMj7EnQOXVckxzgisinf3nHfrcE2FufFLXMw==}
+  brace-expansion@1.1.22:
+    resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
 
-  brace-expansion@2.1.2:
-    resolution: {integrity: sha512-w5JZcKgdhDOgOwm8H+KgbosopHMuGcl6qbulwjtz3SM7I7P3yW1eAjzMPLrIE+NQ9vjgANKHWeMHnrT0OXW1oA==}
+  brace-expansion@2.1.8:
+    resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
 
   brace-expansion@5.0.12:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
@@ -1882,8 +1881,8 @@ packages:
   browserify-zlib@0.2.0:
     resolution: {integrity: sha512-Z942RysHXmJrhqk88FmKBVq/v5tqmSkDz7p54G/MGyjMnCFFnC79XWNbg+Vta8W6Wb2qtSZTSxIGkJrRpCFEiA==}
 
-  browserslist@4.28.6:
-    resolution: {integrity: sha512-FQBYNK15VMslhLHpA7+n+n1GOlF1kId2xcCg7/j95f24AOF6VDYMNH4mFxF7KuaTdv627faazpOAjFzMrfJOUw==}
+  browserslist@4.29.6:
+    resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
@@ -1930,8 +1929,8 @@ packages:
     resolution: {integrity: sha512-Gmy6FhYlCY7uOElZUSbxo2UCDH8owEk996gkbrpsgGtrJLM3J7jGxl9Ic7Qwwj4ivOE5AWZWRMecDdF7hqGjFA==}
     engines: {node: '>=10'}
 
-  caniuse-lite@1.0.30001805:
-    resolution: {integrity: sha512-52noaS3DubycKSXaU30TwPGIp+POyQSUVa5jBEq3vkRkY0kjyb3LQgvhU6WGyCcyXqVLWO0Cw0Q6BSdD0kUfVA==}
+  caniuse-lite@1.0.30001834:
+    resolution: {integrity: sha512-m7Jffh8Vc/0K0JdR3aX6Z7iwvq1uzJpGUCTdaiQwBCv2XY7RTB1+m4n102UYldosdAgKCDoilszszKnFxIetPA==}
 
   chalk@4.1.2:
     resolution: {integrity: sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==}
@@ -2048,8 +2047,8 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crossws@0.3.5:
@@ -2200,8 +2199,8 @@ packages:
   ed2curve@0.3.0:
     resolution: {integrity: sha512-8w2fmmq3hv9rCrcI7g9hms2pMunQr1JINfcjwR9tAyZqhtyaMN991lF/ZfHfr5tzZQ8c7y7aBgZbjfbd0fjFwQ==}
 
-  electron-to-chromium@1.5.389:
-    resolution: {integrity: sha512-cEto7aeOqBfU1D+c5py5pE+ooscKE75JifxLBdFUZsqAxRS6y7kebtxAZvICszSl05gPjYHDTjY+lXpyGvpJbg==}
+  electron-to-chromium@1.5.508:
+    resolution: {integrity: sha512-DfBuqAC5g5yYB89ZFtyngJbzHHFyM2+P5llLo8NqgMxPAAtbCrZ5JMOu/Jb9Xc8iiXfymzyrz8j7xfM4Zj4JVA==}
 
   elliptic@6.6.1:
     resolution: {integrity: sha512-RaddvvMatK2LJHqFJ+YA4WysVN5Ita9E35botqIYspQ4TkRAlCicdzKOjlyv/1Za5RyTNn7di//eEV0uTAfe3g==}
@@ -3164,8 +3163,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@3.15.0:
-    resolution: {integrity: sha512-ttBQIIQPDeLjpPOohtUdXuXUVoA2uIB6fEH9HyJ7234s5mBJ5wTx20njxplLZQgLaOfpmPQA7X2t5AX6tIPbog==}
+  js-yaml@3.15.3:
+    resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
   js-yaml@4.3.2:
@@ -3357,8 +3356,8 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
-  minimatch@11.0.5:
-    resolution: {integrity: sha512-snPlVppFcYWfLLFQGhDxUyBcHNtMlWmn3jtj7pEaO+DP8pqL0IvAzXhMYmn1z9ASNtgmwLBdFxSf4tMUB0OTKA==}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -3449,8 +3448,8 @@ packages:
   node-mock-http@1.0.4:
     resolution: {integrity: sha512-8DY+kFsDkNXy1sJglUfuODx1/opAGJGyrTuFqEoN90oRc2Vk0ZbD4K2qmKXBBEhZQzdKHIVfEJpDU8Ak2NJEvQ==}
 
-  node-releases@2.0.51:
-    resolution: {integrity: sha512-wRNIrw4DmVLKQlbgOMdkMx27Wrpzes2hh5Jtbi2bjPd+4wJstWIqP5A+lscnqbm0xxmT5Bpg8Lec5ItEBwx6BQ==}
+  node-releases@2.0.69:
+    resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
     engines: {node: '>=18'}
 
   node-stdlib-browser@1.3.1:
@@ -3611,8 +3610,8 @@ packages:
     resolution: {integrity: sha512-gDKb8aZMDeD/tZWs9P6+q0J9Mwkdl6xMV8TjnGP3qJVJ06bdMgkbBlLU8IdfOsIsFz2BW1rNVT3XuNEl8zPAvw==}
     engines: {node: '>=8'}
 
-  pbkdf2@3.1.6:
-    resolution: {integrity: sha512-BT6eelPB1EyGHo8pC0o9Bl6k6SYVhKO1jEbd3lcTrtr7XHdjP8BW1YpfCV3G9Kwkxgattk+S5q2/RvuttCsS1g==}
+  pbkdf2@3.1.7:
+    resolution: {integrity: sha512-nS4mvFgVwUrecPTRdpdseM2fwpdfnX0/HibA8DgBRQtihUAzHQYJFU2l+OlEtiXtpqkrMvCPDwyXMUnASDt6Qw==}
     engines: {node: '>= 0.10'}
 
   picocolors@1.1.1:
@@ -3698,8 +3697,8 @@ packages:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
 
-  protobufjs@7.6.5:
-    resolution: {integrity: sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==}
+  protobufjs@7.6.6:
+    resolution: {integrity: sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==}
     engines: {node: '>=12.0.0'}
 
   proxy-from-env@2.1.0:
@@ -3892,8 +3891,8 @@ packages:
   scryptsy@2.1.0:
     resolution: {integrity: sha512-1CdSqHQowJBnMAFyPEBRfqag/YP9OF394FV+4YREIJX4ljD7OxvQRDayyoyyCk+senRjSkP6VnUNQmVQqB6g7w==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
   semver@7.7.3:
@@ -3901,8 +3900,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -4337,8 +4336,8 @@ packages:
       uploadthing:
         optional: true
 
-  update-browserslist-db@1.2.3:
-    resolution: {integrity: sha512-Js0m9cx+qOgDxo0eMiFGEueWztz+d4+M3rGlmKPT+T4IS/jP4ylw3Nwpu6cpTTP8R1MAC1kF4VbdLt3ARf209w==}
+  update-browserslist-db@1.4.0:
+    resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
@@ -4459,8 +4458,8 @@ packages:
     resolution: {integrity: sha512-+QU2zd6OTD8XWIJCbffaiQeH9U73qIqafo1x6V1snCWYGJf6cVE0cDR4D8xRzcEnfI21IFrUPzPGtcPf8AC+Rw==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
-  ws@7.5.11:
-    resolution: {integrity: sha512-zS54Oen9bITtp7kp2XM3AydrCIq1D+HwJOuH+c+e4LfpL/lotP5osijd+UoMnxwAam1GN8R4KtLAyIrIcBNpiA==}
+  ws@7.5.15:
+    resolution: {integrity: sha512-BJnqpJuX9+Jc4vWQXoqKT7rjr5k5kc6PfFjtc8MeMgZGRaEBVcMwOpXqh5JIfSnm27PDlllxHggyUvB8CSMM1g==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4471,8 +4470,20 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.21.3:
+    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
+  ws@8.23.3:
+    resolution: {integrity: sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4579,7 +4590,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -4595,9 +4606,9 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.29.7
       '@babel/helper-validator-option': 7.29.7
-      browserslist: 4.28.6
+      browserslist: 4.29.6
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-globals@7.29.7': {}
 
@@ -4948,7 +4959,7 @@ snapshots:
       camelcase: 5.3.1
       find-up: 4.1.0
       get-package-type: 0.1.0
-      js-yaml: 3.15.0
+      js-yaml: 3.15.3
       resolve-from: 5.0.0
 
   '@istanbuljs/schema@0.1.6': {}
@@ -5269,7 +5280,7 @@ snapshots:
     dependencies:
       '@open-draft/until': 1.0.3
       '@types/debug': 4.1.13
-      '@xmldom/xmldom': 0.8.13
+      '@xmldom/xmldom': 0.8.15
       debug: 4.4.3(supports-color@8.1.1)
       headers-polyfill: 3.2.5
       outvariant: 1.4.3
@@ -5281,7 +5292,7 @@ snapshots:
   '@multiversx/sdk-bls-wasm@0.3.6':
     optional: true
 
-  '@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)':
+  '@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)':
     dependencies:
       '@noble/ed25519': 1.7.3
       '@noble/hashes': 1.3.0
@@ -5293,7 +5304,7 @@ snapshots:
       ed2curve: 0.3.0
       json-bigint: 1.0.0
       keccak: 3.0.2
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       scryptsy: 2.1.0
       tweetnacl: 1.0.3
     optionalDependencies:
@@ -5322,16 +5333,16 @@ snapshots:
       - vue-router
     optional: true
 
-  '@multiversx/sdk-dapp-utils@3.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(bignumber.js@9.3.1)':
+  '@multiversx/sdk-dapp-utils@3.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(bignumber.js@9.3.1)':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
       bignumber.js: 9.3.1
 
-  '@multiversx/sdk-extension-provider@5.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))':
+  '@multiversx/sdk-extension-provider@5.2.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
 
-  '@multiversx/sdk-hw-provider@8.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))':
+  '@multiversx/sdk-hw-provider@8.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))':
     dependencies:
       '@ledgerhq/devices': 8.16.0
       '@ledgerhq/errors': 6.37.0
@@ -5339,7 +5350,7 @@ snapshots:
       '@ledgerhq/hw-transport-web-ble': 6.35.0
       '@ledgerhq/hw-transport-webhid': 6.36.0
       '@ledgerhq/hw-transport-webusb': 6.35.0
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
       buffer: 6.0.3
       platform: 1.3.6
 
@@ -5347,9 +5358,9 @@ snapshots:
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
 
-  '@multiversx/sdk-wallet-connect-provider@6.2.1(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(typescript@5.9.3)':
+  '@multiversx/sdk-wallet-connect-provider@6.2.1(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(typescript@5.9.3)':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
       '@walletconnect/sign-client': 2.26.1(typescript@5.9.3)
       '@walletconnect/types': 2.26.1
       '@walletconnect/utils': 2.26.1(typescript@5.9.3)
@@ -5378,19 +5389,19 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))':
+  '@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
 
-  '@multiversx/sdk-web-wallet-iframe-provider@4.1.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)))':
+  '@multiversx/sdk-web-wallet-iframe-provider@4.1.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)))':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
-      '@multiversx/sdk-web-wallet-cross-window-provider': 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
+      '@multiversx/sdk-web-wallet-cross-window-provider': 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))
 
-  '@multiversx/sdk-webview-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)))':
+  '@multiversx/sdk-webview-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))(@multiversx/sdk-web-wallet-cross-window-provider@3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)))':
     dependencies:
-      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1)
-      '@multiversx/sdk-web-wallet-cross-window-provider': 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.5)(supports-color@8.1.1))
+      '@multiversx/sdk-core': 16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1)
+      '@multiversx/sdk-web-wallet-cross-window-provider': 3.3.0(@multiversx/sdk-core@16.1.0(bignumber.js@9.3.1)(debug@4.4.3(supports-color@8.1.1))(protobufjs@7.6.6)(supports-color@8.1.1))
 
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
@@ -5862,7 +5873,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.72.2
       debug: 4.4.3(supports-color@8.1.1)
       minimatch: 10.2.6
-      semver: 7.8.5
+      semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -6101,7 +6112,7 @@ snapshots:
       '@walletconnect/jsonrpc-utils': 1.0.8
       '@walletconnect/safe-json': 1.0.2
       events: 3.3.0
-      ws: 7.5.11
+      ws: 7.5.15
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -6271,7 +6282,7 @@ snapshots:
       '@walletconnect/window-getters': 1.0.1
       tslib: 1.14.1
 
-  '@xmldom/xmldom@0.8.13': {}
+  '@xmldom/xmldom@0.8.15': {}
 
   '@zxing/text-encoding@0.9.0':
     optional: true
@@ -6307,7 +6318,7 @@ snapshots:
 
   ansi-regex@5.0.1: {}
 
-  ansi-regex@6.2.2: {}
+  ansi-regex@6.6.0: {}
 
   ansi-styles@4.3.0:
     dependencies:
@@ -6478,7 +6489,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  baseline-browser-mapping@2.10.43: {}
+  baseline-browser-mapping@2.11.44: {}
 
   bech32@1.1.4: {}
 
@@ -6490,7 +6501,7 @@ snapshots:
     dependencies:
       '@types/node': 11.11.6
       create-hash: 1.2.0
-      pbkdf2: 3.1.6
+      pbkdf2: 3.1.7
       randombytes: 2.1.0
 
   bip39@3.1.0:
@@ -6519,12 +6530,12 @@ snapshots:
 
   bn.js@5.2.5: {}
 
-  brace-expansion@1.1.16:
+  brace-expansion@1.1.22:
     dependencies:
       balanced-match: 1.0.2
       concat-map: 0.0.1
 
-  brace-expansion@2.1.2:
+  brace-expansion@2.1.8:
     dependencies:
       balanced-match: 1.0.2
 
@@ -6586,13 +6597,13 @@ snapshots:
     dependencies:
       pako: 1.0.11
 
-  browserslist@4.28.6:
+  browserslist@4.29.6:
     dependencies:
-      baseline-browser-mapping: 2.10.43
-      caniuse-lite: 1.0.30001805
-      electron-to-chromium: 1.5.389
-      node-releases: 2.0.51
-      update-browserslist-db: 1.2.3(browserslist@4.28.6)
+      baseline-browser-mapping: 2.11.44
+      caniuse-lite: 1.0.30001834
+      electron-to-chromium: 1.5.508
+      node-releases: 2.0.69
+      update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   bs-logger@0.2.6:
     dependencies:
@@ -6639,7 +6650,7 @@ snapshots:
 
   camelcase@6.3.0: {}
 
-  caniuse-lite@1.0.30001805: {}
+  caniuse-lite@1.0.30001834: {}
 
   chalk@4.1.2:
     dependencies:
@@ -6759,7 +6770,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -6779,7 +6790,7 @@ snapshots:
       diffie-hellman: 5.0.3
       hash-base: 3.0.5
       inherits: 2.0.4
-      pbkdf2: 3.1.6
+      pbkdf2: 3.1.7
       public-encrypt: 4.0.3
       randombytes: 2.1.0
       randomfill: 1.0.4
@@ -6929,7 +6940,7 @@ snapshots:
     dependencies:
       tweetnacl: 1.0.3
 
-  electron-to-chromium@1.5.389: {}
+  electron-to-chromium@1.5.508: {}
 
   elliptic@6.6.1:
     dependencies:
@@ -6954,7 +6965,7 @@ snapshots:
       '@socket.io/component-emitter': 3.1.2
       debug: 4.4.3(supports-color@8.1.1)
       engine.io-parser: 5.2.3
-      ws: 8.21.0
+      ws: 8.21.3
       xmlhttprequest-ssl: 2.1.2
     transitivePeerDependencies:
       - bufferutil
@@ -7181,7 +7192,7 @@ snapshots:
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
-      semver: 6.3.1
+      semver: 6.3.2
       string.prototype.trimend: 1.0.10
       tsconfig-paths: 3.15.0
     optionalDependencies:
@@ -7238,7 +7249,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@8.1.1)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -7295,7 +7306,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -7392,7 +7403,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
@@ -7485,7 +7496,7 @@ snapshots:
 
   glob@14.0.4:
     dependencies:
-      minimatch: 11.0.5
+      minimatch: 11.0.13
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -7738,7 +7749,7 @@ snapshots:
 
   is-bun-module@2.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   is-callable@1.2.7: {}
 
@@ -7871,7 +7882,7 @@ snapshots:
       '@babel/parser': 7.29.13
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-coverage: 3.2.2
-      semver: 7.8.5
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
@@ -8200,7 +8211,7 @@ snapshots:
       jest-message-util: 30.5.1
       jest-util: 30.5.1
       pretty-format: 30.5.1
-      semver: 7.8.5
+      semver: 7.8.6
       synckit: 0.11.13
     transitivePeerDependencies:
       - supports-color
@@ -8268,7 +8279,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@3.15.0:
+  js-yaml@3.15.3:
     dependencies:
       argparse: 1.0.10
       esprima: 4.0.1
@@ -8297,7 +8308,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.0
+      ws: 8.23.3
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -8409,7 +8420,7 @@ snapshots:
 
   make-dir@4.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   make-error@1.3.6: {}
 
@@ -8451,18 +8462,18 @@ snapshots:
     dependencies:
       brace-expansion: 5.0.12
 
-  minimatch@11.0.5:
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
   minimatch@3.1.5:
     dependencies:
-      brace-expansion: 1.1.16
+      brace-expansion: 1.1.22
 
   minimatch@9.0.9:
     dependencies:
-      brace-expansion: 2.1.2
+      brace-expansion: 2.1.8
 
   minimist@1.2.8: {}
 
@@ -8524,7 +8535,7 @@ snapshots:
       array.prototype.flatmap: 1.3.3
       es-errors: 1.3.0
       object.entries: 1.1.9
-      semver: 6.3.1
+      semver: 6.3.2
 
   node-fetch-native@1.6.7: {}
 
@@ -8538,7 +8549,7 @@ snapshots:
 
   node-mock-http@1.0.4: {}
 
-  node-releases@2.0.51: {}
+  node-releases@2.0.69: {}
 
   node-stdlib-browser@1.3.1:
     dependencies:
@@ -8712,7 +8723,7 @@ snapshots:
       asn1.js: 4.10.1
       browserify-aes: 1.2.0
       evp_bytestokey: 1.0.3
-      pbkdf2: 3.1.6
+      pbkdf2: 3.1.7
       safe-buffer: 5.2.1
 
   parse-json@5.2.0:
@@ -8753,7 +8764,7 @@ snapshots:
 
   path-type@4.0.0: {}
 
-  pbkdf2@3.1.6:
+  pbkdf2@3.1.7:
     dependencies:
       create-hash: 1.2.0
       create-hmac: 1.1.7
@@ -8843,7 +8854,7 @@ snapshots:
 
   process@0.11.10: {}
 
-  protobufjs@7.6.5:
+  protobufjs@7.6.6:
     dependencies:
       '@protobufjs/aspromise': 1.1.2
       '@protobufjs/base64': 1.1.2
@@ -9062,11 +9073,11 @@ snapshots:
 
   scryptsy@2.1.0: {}
 
-  semver@6.3.1: {}
+  semver@6.3.2: {}
 
   semver@7.7.3: {}
 
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   set-blocking@2.0.0:
     optional: true
@@ -9260,7 +9271,7 @@ snapshots:
 
   strip-ansi@7.2.0:
     dependencies:
-      ansi-regex: 6.2.2
+      ansi-regex: 6.6.0
 
   strip-bom@3.0.0: {}
 
@@ -9361,7 +9372,7 @@ snapshots:
       json5: 2.2.3
       lodash.memoize: 4.1.2
       make-error: 1.3.6
-      semver: 7.8.5
+      semver: 7.8.6
       type-fest: 4.41.0
       typescript: 5.9.3
       yargs-parser: 21.1.1
@@ -9522,9 +9533,9 @@ snapshots:
     optionalDependencies:
       idb-keyval: 6.3.0
 
-  update-browserslist-db@1.2.3(browserslist@4.28.6):
+  update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
-      browserslist: 4.28.6
+      browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
 
@@ -9681,9 +9692,11 @@ snapshots:
       imurmurhash: 0.1.4
       signal-exit: 4.1.0
 
-  ws@7.5.11: {}
+  ws@7.5.15: {}
 
-  ws@8.21.0: {}
+  ws@8.21.3: {}
+
+  ws@8.23.3: {}
 
   xml-name-validator@5.0.0: {}
 
